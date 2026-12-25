@@ -71,6 +71,7 @@ Hypothèses : 1 $ = 0,90 €, crédits entièrement consommés, frais de carte d
 ## Fiabilité
 
 - Débit et mise en file se font dans une même transaction : jamais l'un sans l'autre, jamais de solde négatif.
+- L'espace d'un administrateur n'est jamais débité. Ce droit se déduit du rôle à chaque appel. Les coûts API restent enregistrés.
 - Un échec définitif rembourse l'étape, une seule fois.
 - La référence d'une vidéo en cours est enregistrée avant l'attente. Après une coupure ou un redémarrage, le worker reprend la tâche déjà payée.
 - Un worker arrêté brutalement libère ses jobs après deux minutes.

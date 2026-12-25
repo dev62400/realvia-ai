@@ -37,6 +37,8 @@ Sans clé IA, mettez `REALVIA_SANDBOX=1` : tout le parcours fonctionne avec des 
 | `ELEVENLABS_API_KEY` | Voix plus expressives, sous-titres calés au mot près | ElevenLabs, offre payante pour l'usage commercial |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Abonnements et packs de crédits | Stripe |
 
+Les comptes dont l'e-mail figure dans `ADMIN_EMAILS` sont illimités : ni crédits, ni abonnement, ni filigrane, 4K incluse. Les moteurs IA, eux, facturent toujours leurs générations au titulaire des clés.
+
 Les clés restent sur le serveur et le worker. Seules l'adresse et la clé publique Supabase arrivent dans le navigateur.
 
 ## Mettre en production

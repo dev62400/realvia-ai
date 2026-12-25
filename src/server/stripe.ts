@@ -2,7 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import { admin, moveCredits } from "@/core/db";
 import { env } from "@/core/env";
-import { PACKS, PLANS, planOf } from "@/core/plans";
+import { PACKS, PLANS } from "@/core/plans";
 
 let client: Stripe | null = null;
 export function stripe(): Stripe | null {
@@ -41,7 +41,7 @@ export async function handleEvent(e: Stripe.Event): Promise<void> {
     // La fin d'un ancien abonnement ne doit pas désactiver celui qui l'a remplacé.
     if (!live && data?.stripe_subscription_id && data.stripe_subscription_id !== s.id) return;
     const { error } = await db.from("workspaces").update({
-      plan: live ? planOf(s.metadata.plan ?? "").id : "decouverte", stripe_subscription_id: live ? s.id : null, subscription_status: s.status, current_period_end: day(s.items.data[0]?.current_period_end),
+      plan: live ? (PLANS.find((p) => p.id === s.metadata.plan) ?? PLANS[0]!).id : "decouverte", stripe_subscription_id: live ? s.id : null, subscription_status: s.status, current_period_end: day(s.items.data[0]?.current_period_end),
     }).eq("id", ws);
     if (error) throw new Error(error.message);
     return;

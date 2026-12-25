@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { admin } from "@/core/db";
 import { capabilities, listVoices } from "@/core/providers";
 import type { BrandKit, Character, Product, Script } from "@/core/types";
-import { list, requireSession } from "@/server/session";
+import { list, planFor, requireSession } from "@/server/session";
 import { Wizard } from "./wizard";
 
 export const metadata: Metadata = { title: "Créer une vidéo" };
@@ -16,6 +16,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     uuid(q.script) ? admin().from("scripts").select("*").eq("workspace_id", ws.id).eq("id", uuid(q.script)!).maybeSingle().then((r) => r.data as Script | null) : null,
   ]);
   const v = script?.variants[Number(q.variante) || 0];
-  return <Wizard products={products} characters={characters} voices={voices} caps={capabilities()} plan={ws.plan} credits={ws.credits} banned={brand?.banned_words ?? []} tone={brand?.tone ?? "naturel"}
+  return <Wizard products={products} characters={characters} voices={voices} caps={capabilities()} plan={planFor(s).id} credits={s.isAdmin ? Number.MAX_SAFE_INTEGER : ws.credits} banned={brand?.banned_words ?? []} tone={brand?.tone ?? "naturel"}
     initial={{ product: script?.product_id ?? uuid(q.produit), character: uuid(q.personnage), scenes: v?.scenes.map((x) => ({ ...x, line: x.line.slice(0, 220) })), brief: script?.brief }} />;
 }

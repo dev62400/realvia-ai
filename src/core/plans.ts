@@ -13,7 +13,9 @@ export const PLANS: Plan[] = [
   { id: "business", name: "Business", priceEur: 199, credits: 3400, pitch: "Pour alimenter plusieurs marchés.", maxResolution: "4k", watermark: false, characters: 100 },
   { id: "agence", name: "Agence", priceEur: 499, credits: 9000, pitch: "Pour produire au nom de plusieurs clients.", maxResolution: "4k", watermark: false, characters: 500 },
 ];
-export const planOf = (id: string): Plan => PLANS.find((p) => p.id === id) ?? PLANS[0]!;
+/** Offre des administrateurs de la plateforme : tout inclus, sans crédits. Jamais proposée à la vente. */
+export const ADMIN_PLAN: Plan = { id: "admin", name: "Administrateur", priceEur: 0, credits: 0, pitch: "", maxResolution: "4k", watermark: false, characters: 100_000 };
+export const planOf = (id: string): Plan => (id === ADMIN_PLAN.id ? ADMIN_PLAN : PLANS.find((p) => p.id === id) ?? PLANS[0]!);
 
 export const PACKS = [
   { id: "p200", credits: 200, priceEur: 15 },

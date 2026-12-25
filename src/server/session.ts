@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { admin, ok } from "@/core/db";
 import { env } from "@/core/env";
-import { planOf } from "@/core/plans";
+import { ADMIN_PLAN, planOf } from "@/core/plans";
 import type { Workspace } from "@/core/types";
 
 /** Client lié à la session du visiteur : soumis aux règles RLS. */
@@ -54,4 +54,4 @@ export async function own<T>(table: string, id: string, ws: string): Promise<T> 
 export async function list<T>(table: string, ws: string, limit = 200): Promise<T[]> {
   return ok(await admin().from(table).select("*").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(limit)) as T[];
 }
-export const planFor = (s: Session) => planOf(s.workspace.plan);
+export const planFor = (s: Session) => (s.isAdmin ? ADMIN_PLAN : planOf(s.workspace.plan));

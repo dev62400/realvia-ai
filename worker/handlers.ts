@@ -202,7 +202,7 @@ async function projectRender(job: Job) {
       await writeFile(music, await getMedia(project.settings.musicPath));
       if (!(await probe(music).catch(() => null))?.hasAudio) throw new ProviderError("Le fichier de musique est illisible.", false);
     }
-    const watermark = project.engine !== "sandbox" && planOf(ws.plan).watermark;
+    const watermark = project.engine !== "sandbox" && planOf(ws.plan).watermark && !ok(await admin().rpc("is_unlimited", { p_workspace: ws.id }));
     const out = await compose({ dir, segments, format: project.brief.format, resolution: project.brief.resolution, settings: project.settings, language: project.brief.language, logo, music, watermark });
     const base = `${project.workspace_id}/projects/${project.id}/rendu-${job.id}`;
     const [output_path, poster_path] = await Promise.all([putMedia(`${base}.mp4`, await readFile(out.file), "video/mp4"), putMedia(`${base}.jpg`, await readFile(out.poster), "image/jpeg")]);

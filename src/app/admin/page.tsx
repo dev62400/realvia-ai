@@ -46,8 +46,8 @@ function Overview({ st }: { st: Stats }) {
 }
 
 async function Clients() {
-  const rows = ok(await admin().from("workspaces").select("*, workspace_members(profiles(email))").order("created_at", { ascending: false }).limit(200)) as unknown as (Workspace & { workspace_members: { profiles: { email: string } | null }[] })[];
-  return <Table empty="Aucun client." head={["Espace", "Offre", "Crédits", "Inscription", ""]}>{rows.map((w) => <tr key={w.id}><td><span className="block font-medium">{w.name}{w.suspended && <span className="ml-2 text-[13px] text-bad">suspendu</span>}</span><span className="text-[13px] text-mute">{w.workspace_members.map((m) => m.profiles?.email).join(", ")}</span></td><td>{planOf(w.plan).name}{w.subscription_status && <span className="block text-[13px] text-mute">{w.subscription_status}</span>}</td><td>{int(w.credits)}</td><td>{date(w.created_at)}</td><td><WorkspaceControls id={w.id} suspended={w.suspended} /></td></tr>)}</Table>;
+  const rows = ok(await admin().from("workspaces").select("*, workspace_members(profiles(email, role))").order("created_at", { ascending: false }).limit(200)) as unknown as (Workspace & { workspace_members: { profiles: { email: string; role: string } | null }[] })[];
+  return <Table empty="Aucun client." head={["Espace", "Offre", "Crédits", "Inscription", ""]}>{rows.map((w) => { const free = w.workspace_members.some((m) => m.profiles?.role === "admin"); return <tr key={w.id}><td><span className="block font-medium">{w.name}{w.suspended && <span className="ml-2 text-[13px] text-bad">suspendu</span>}</span><span className="text-[13px] text-mute">{w.workspace_members.map((m) => m.profiles?.email).join(", ")}</span></td><td>{free ? "Administrateur" : planOf(w.plan).name}{w.subscription_status && <span className="block text-[13px] text-mute">{w.subscription_status}</span>}</td><td>{free ? "Illimité" : int(w.credits)}</td><td>{date(w.created_at)}</td><td><WorkspaceControls id={w.id} suspended={w.suspended} /></td></tr>; })}</Table>;
 }
 
 async function Jobs() {

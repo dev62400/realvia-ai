@@ -67,6 +67,23 @@ describe("crédits et file d'attente", () => {
   });
 });
 
+describe("compte administrateur", () => {
+  it("génère sans crédits ni débit, et redevient normal si le rôle est retiré", async () => {
+    const boss = await newUser(), role = (r: string) => admin().from("profiles").update({ role: r }).eq("id", boss.userId);
+    try {
+      await role("admin");
+      expect(await enqueue(boss.ws, "x", job(5000))).toBe("ok");
+      const { data: j } = await admin().from("jobs").select("id").eq("workspace_id", boss.ws).single();
+      await admin().from("jobs").update({ status: "running" }).eq("id", j!.id);
+      await admin().rpc("fail_job", { p_job: j!.id, p_error: "x" });
+      expect(await credits(boss.ws)).toBe(60); // ni débit, ni remboursement indu
+      expect((await boss.client.rpc("is_unlimited", { p_workspace: boss.ws })).error).toBeTruthy();
+      await role("user");
+      expect(await enqueue(boss.ws, "x", job(5000))).toBe("insufficient_credits");
+    } finally { await boss.drop(); }
+  });
+});
+
 describe("Stripe", () => {
   const meta = () => ({ workspace_id: a.ws, plan: "pro" });
   const invoice = (id: string, billing_reason: string) => ({ type: "invoice.paid", data: { object: { id, amount_paid: 7900, currency: "eur", billing_reason, parent: { subscription_details: { metadata: meta() } } } } }) as unknown as Stripe.Event;

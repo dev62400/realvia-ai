@@ -17,6 +17,7 @@ const need = () => { const st = stripe(); if (!st) throw new UserError("Le paiem
 
 export async function checkout(kind: "plan" | "pack", id: string) {
   const r = await act(async (s) => {
+    if (s.isAdmin) throw new UserError("Votre compte administrateur est déjà illimité.");
     const st = need();
     const urls = { success_url: `${env.appUrl}/app/abonnement?paiement=ok`, cancel_url: `${env.appUrl}/app/abonnement` };
     const common = { customer: await customer(s), billing_address_collection: "required" as const, tax_id_collection: { enabled: true }, automatic_tax: { enabled: env.stripeTax }, customer_update: { name: "auto" as const, address: "auto" as const }, ...urls };
