@@ -6,13 +6,17 @@ import { createUpload } from "@/server/actions/library";
 import type { Done } from "@/server/action";
 import { Button, cx, Notice } from "./ui";
 
-/** Recharge les données tant qu'une génération est en cours, et s'arrête quand l'onglet est caché. */
+/** Recharge les données tant qu'une génération est en cours, de moins en moins souvent, et s'arrête quand l'onglet est caché. */
 export function AutoRefresh({ active, every = 3500 }: { active: boolean; every?: number }) {
   const router = useRouter();
   useEffect(() => {
     if (!active) return;
-    const t = setInterval(() => { if (!document.hidden) router.refresh(); }, every);
-    return () => clearInterval(t);
+    let wait = every, t = setTimeout(function tick() {
+      if (!document.hidden) router.refresh();
+      wait = Math.min(12_000, wait * 1.25);
+      t = setTimeout(tick, wait);
+    }, wait);
+    return () => clearTimeout(t);
   }, [active, every, router]);
   return null;
 }

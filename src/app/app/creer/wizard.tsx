@@ -11,7 +11,7 @@ import { Button, cx, Field, Notice, Shot, Status } from "@/components/ui";
 import { VoicePicker } from "@/components/voices";
 import { DURATIONS, ENVIRONMENTS, FORMATS, LANGUAGES, labelOf, RESOLUTIONS, SCENES_FOR, STYLES, TONES, type Duration, type Format, type Language, type Resolution } from "@/core/catalog";
 import { checkText } from "@/core/compliance";
-import { allowsResolution, planOf } from "@/core/plans";
+import { allowsResolution, type Plan } from "@/core/plans";
 import { projectCredits, SCRIPT_CREDITS, type Engine } from "@/core/pricing";
 import type { Capabilities, VoiceOption } from "@/core/providers";
 import type { SceneInput, Variant, Voice } from "@/core/schemas";
@@ -32,8 +32,8 @@ type State = {
 };
 const KEY = "realvia:creation";
 
-export function Wizard({ products, characters, voices, caps, plan: planId, credits, banned, tone, initial }: { products: Product[]; characters: Character[]; voices: VoiceOption[]; caps: Capabilities; plan: string; credits: number; banned: string[]; tone: string; initial: { product?: string; character?: string; scenes?: SceneInput[]; brief?: { style: string; tone: string; language: string; duration: number } } }) {
-  const router = useRouter(), plan = planOf(planId);
+export function Wizard({ products, characters, voices, caps, plan, credits, banned, tone, initial }: { products: Product[]; characters: Character[]; voices: VoiceOption[]; caps: Capabilities; plan: Plan; credits: number; banned: string[]; tone: string; initial: { product?: string; character?: string; scenes?: SceneInput[]; brief?: { style: string; tone: string; language: string; duration: number } } }) {
+  const router = useRouter();
   const [s, setS] = useState<State>(() => ({
     step: 0, productId: initial.product ?? "", characterId: initial.character ?? "", style: initial.brief?.style ?? "ugc", tone: initial.brief?.tone ?? tone, language: (initial.brief?.language as Language) ?? "fr", duration: (initial.brief?.duration as Duration) ?? 15,
     format: "9:16", environment: "salon", environmentPrompt: "", notes: "", variants: [], scenes: initial.scenes ?? [], voice: null, engine: caps.engines[0] ?? "natif", resolution: plan.maxResolution === "720p" ? "720p" : "1080p", auto: false, title: "",

@@ -25,3 +25,5 @@ export const PACKS = [
 
 const order: Resolution[] = ["720p", "1080p", "4k"];
 export const allowsResolution = (plan: Plan, r: Resolution) => order.indexOf(r) <= order.indexOf(plan.maxResolution);
+/** Un petit serveur ne peut pas monter de grandes images : son plafond passe avant celui de l'offre. */
+export const capPlan = (plan: Plan, cap: Resolution | null): Plan => (cap && allowsResolution(plan, cap) ? { ...plan, maxResolution: cap } : plan);

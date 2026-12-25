@@ -46,10 +46,21 @@ Les comptes dont l'e-mail figure dans `ADMIN_EMAILS` sont illimités : ni crédi
 
 Les clés restent sur le serveur et le worker. Seules l'adresse et la clé publique Supabase arrivent dans le navigateur.
 
+## Mettre en ligne gratuitement, pour ses propres essais
+
+Un projet Supabase gratuit et un service Render gratuit suffisent pour monter ses clips. Site et worker tournent dans le même conteneur (`npm run solo`), décrit par `render.yaml`.
+
+1. Supabase : créez un projet et appliquez `supabase/migrations`. Si ce n'est pas celui de `render.yaml`, remplacez-y l'adresse et la clé publique.
+2. Ouvrez <https://render.com/deploy?repo=https://github.com/dev62400/realvia-ai> et remplissez `SUPABASE_SECRET_KEY` et `ADMIN_EMAILS`.
+3. Dans Supabase, **Authentication > URL Configuration**, mettez l'adresse Render en *Site URL* et ajoutez `https://votre-adresse.onrender.com/**` aux adresses de redirection.
+4. Inscrivez-vous avec l'adresse de `ADMIN_EMAILS` et confirmez l'e-mail reçu.
+
+Limites de ces offres : 720p, 50 Mo par clip, 1 Go de fichiers, montage lent (environ 4 minutes pour 11 secondes de vidéo, mesuré avec un dixième de processeur), site endormi après 15 minutes sans visite, projet Supabase mis en pause après une semaine d'inactivité. Sans service d'envoi d'e-mails (SMTP), Supabase n'écrit qu'aux membres de votre équipe : personne d'autre ne peut confirmer un compte. Pour des clients, suivez la section suivante.
+
 ## Mettre en production
 
 1. **Supabase** : créez un projet, appliquez `supabase/migrations`, activez la confirmation des e-mails et un service d'envoi (SMTP). La confirmation est indispensable : les adresses de `ADMIN_EMAILS` deviennent administratrices dès qu'elles sont confirmées. Ajoutez `https://votre-domaine/auth/confirm` aux adresses de redirection.
-2. **Site et worker** : une seule image Docker. Le site utilise la commande par défaut, le worker `npm run worker`. Le worker a besoin d'environ 2 CPU et 2 Go de mémoire, davantage pour la 4K. Vous pouvez en lancer plusieurs.
+2. **Site et worker** : une seule image Docker. Le site se lance avec `npm run start`, le worker avec `npm run worker:prod`. La commande par défaut lance les deux ensemble. Le worker a besoin d'environ 2 CPU et 2 Go de mémoire, davantage pour la 4K. Vous pouvez en lancer plusieurs.
 3. **Stripe** : créez un webhook vers `https://votre-domaine/api/stripe/webhook` avec les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.paid`. Activez Stripe Tax puis `STRIPE_TAX=1`, sinon la TVA n'est pas ajoutée aux prix HT.
 4. Laissez `REALVIA_SANDBOX=0`.
 

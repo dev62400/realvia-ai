@@ -75,3 +75,10 @@ describe("clé Google gratuite", () => {
     } finally { delete process.env.GEMINI_TEXT_ONLY; Object.assign(process.env, keep); }
   });
 });
+
+it("un petit serveur plafonne la résolution, sans jamais élargir une offre", async () => {
+  const { ADMIN_PLAN, capPlan, planOf } = await import("@/core/plans");
+  expect(capPlan(ADMIN_PLAN, "720p").maxResolution).toBe("720p");
+  expect(capPlan(planOf("decouverte"), "1080p").maxResolution).toBe("720p");
+  expect(capPlan(ADMIN_PLAN, null).maxResolution).toBe("4k");
+});

@@ -49,7 +49,7 @@ export async function createProject(input: { title: string; productId: string; c
     const plan = planFor(s);
     if (!STYLES.some((x) => x.id === brief.style) || !TONES.some((x) => x.id === brief.tone)) throw new UserError("Style ou ton inconnu.");
     if (brief.environment === "personnalise" ? !brief.environmentPrompt : !ENVIRONMENTS.some((e) => e.id === brief.environment)) throw new UserError("Décrivez votre décor.");
-    if (!allowsResolution(plan, brief.resolution)) throw new UserError(`La résolution ${brief.resolution} n'est pas incluse dans l'offre ${plan.name}.`);
+    if (!allowsResolution(plan, brief.resolution)) throw new UserError(`La résolution ${brief.resolution} n'est pas disponible sur votre compte.`);
     if (!scenes.some((x) => x.line)) throw new UserError("Écrivez au moins une réplique.");
     requireEngine(input.engine);
     const engine = input.engine as Project["engine"];
@@ -271,7 +271,7 @@ export async function createFromClips(input: { title: string; productId: string;
     if (new Set(clips.map((c) => c.path)).size !== clips.length) throw new UserError("Le même clip est ajouté deux fois.");
     if (!LANGUAGES.some((l) => l.id === input.language) || !FORMATS.some((f) => f.id === input.format) || !RESOLUTIONS.some((r) => r === input.resolution)) throw new UserError("Réglage inconnu.");
     const brief = briefSchema.parse({ style: "ugc", tone: "naturel", language: input.language, duration: 15, format: input.format, resolution: input.resolution, environment: "clips" });
-    if (!allowsResolution(plan, brief.resolution)) throw new UserError(`La résolution ${brief.resolution} n'est pas incluse dans l'offre ${plan.name}.`);
+    if (!allowsResolution(plan, brief.resolution)) throw new UserError(`La résolution ${brief.resolution} n'est pas disponible sur votre compte.`);
     const product = input.productId ? await own<Product>("products", input.productId, s.workspace.id) : null;
     await guard(s, { scenes: clips.map((c) => ({ line: c.line, action: "", shot: "" })), environment: "", product, character: "" });
 

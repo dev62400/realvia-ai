@@ -1,0 +1,31 @@
+# Déploiement Render en un seul service gratuit : site et worker dans le même conteneur.
+# https://render.com/deploy?repo=https://github.com/dev62400/realvia-ai
+services:
+  - type: web
+    name: realvia
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /transparence
+    envVars:
+      # Demandées à la création, jamais écrites dans le dépôt.
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false
+      # Valeurs publiques par nature : le site les envoie à chaque navigateur. À changer si vous copiez ce dépôt.
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://ayxdlqnedlemisfnandc.supabase.co
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_lpUy8b0QQmjzwkcffwd5mg_VMTeAkWu
+      # Réglages pour 512 Mo de mémoire. À retirer sur un serveur plus grand.
+      - key: WORKER_CONCURRENCY
+        value: "1"
+      - key: FFMPEG_THREADS
+        value: "1"
+      - key: MAX_CLIP_MB
+        value: "50"
+      - key: MAX_RESOLUTION
+        value: 720p
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=160

@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { language, TONES, type Duration } from "@/core/catalog";
 import { admin, done, enqueue, moveCredits, ok, putMedia, type NewJob } from "@/core/db";
+import { env } from "@/core/env";
 import { fetchPublic } from "@/core/net";
 import { LAUNCH_ERRORS } from "@/core/pipeline";
 import { ANALYSIS_CREDITS, CHARACTER_CREDITS, SCRIPT_CREDITS } from "@/core/pricing";
@@ -33,7 +34,8 @@ export async function createUpload(kind: keyof typeof KINDS, type: string, size:
     const k = KINDS[kind];
     const ext = (k?.ext as Record<string, string> | undefined)?.[type];
     if (!ext) throw new UserError("Format de fichier non pris en charge.");
-    if (!(size > 0) || size > k.max * 1024 * 1024) throw new UserError(`Fichier trop lourd : ${k.max} Mo au maximum.`);
+    const max = kind === "video" ? env.maxClipMb : k.max;
+    if (!(size > 0) || size > max * 1024 * 1024) throw new UserError(`Fichier trop lourd : ${max} Mo au maximum.${kind === "video" ? " Raccourcissez le clip ou filmez en 1080p à 30 images par seconde." : ""}`);
     const path = `${s.workspace.id}/uploads/${crypto.randomUUID()}.${ext}`;
     const { data, error } = await admin().storage.from("media").createSignedUploadUrl(path);
     if (error) throw new Error(error.message);

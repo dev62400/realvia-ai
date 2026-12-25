@@ -7,13 +7,13 @@ import { complete, NO_RIGHTS, RightsForm } from "@/components/clips";
 import { Button, cx, Field, Notice } from "@/components/ui";
 import { FORMATS, LANGUAGES, RESOLUTIONS, type Format, type Resolution } from "@/core/catalog";
 import { checkText } from "@/core/compliance";
-import { allowsResolution, planOf } from "@/core/plans";
+import { allowsResolution, type Plan } from "@/core/plans";
 import { createFromClips, type ClipRights } from "@/server/actions/projects";
 
 type Clip = Uploaded & { line: string; sound: boolean };
 
-export function ClipStudio({ products, plan: planId, banned, script, initial }: { products: { id: string; name: string }[]; plan: string; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
-  const router = useRouter(), plan = planOf(planId), go = useAct();
+export function ClipStudio({ products, plan, maxMb, banned, script, initial }: { products: { id: string; name: string }[]; plan: Plan; maxMb: number; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
+  const router = useRouter(), go = useAct();
   const [clips, setClips] = useState<Clip[]>([]), [d, setD] = useState<ClipRights>(NO_RIGHTS);
   const [o, setO] = useState({ title: "", productId: initial.product, language: initial.language, format: "9:16" as Format, resolution: (plan.maxResolution === "720p" ? "720p" : "1080p") as Resolution });
   const edit = (i: number, p: Partial<Clip>) => setClips((cs) => cs.map((c, k) => (k === i ? { ...c, ...p } : c)));
@@ -39,7 +39,7 @@ export function ClipStudio({ products, plan: planId, banned, script, initial }: 
               <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" className="size-4 accent-violet" checked={c.sound} onChange={(e) => edit(i, { sound: e.target.checked })} /> Garder le son du clip</label>
             </div>
           </li>))}</ol>}
-        {clips.length < 12 && <Drop kind="video" multiple onDone={add}>{clips.length ? "Ajouter d'autres clips" : "Déposez vos clips ici, ou touchez pour les choisir"}<span className="mt-1 block text-[13px]">MP4, MOV ou WebM · 60 secondes et 150 Mo par clip · 6 à la fois</span></Drop>}
+        {clips.length < 12 && <Drop kind="video" multiple onDone={add}>{clips.length ? "Ajouter d'autres clips" : "Déposez vos clips ici, ou touchez pour les choisir"}<span className="mt-1 block text-[13px]">MP4, MOV ou WebM · 60 secondes et {maxMb} Mo par clip · 6 à la fois</span></Drop>}
         {clips.length > 0 && <section className="border-t border-line pt-6"><RightsForm value={d} onChange={setD} /></section>}
       </div>
       <div className="space-y-5 lg:sticky lg:top-8 lg:self-start">

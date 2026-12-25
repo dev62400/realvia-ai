@@ -19,14 +19,20 @@ function run(bin: string, args: string[], timeoutMs: number): Promise<{ out: str
   });
 }
 
-export const ffmpeg = (args: string[], timeoutMs = 900_000) => run("ffmpeg", ["-hide_banner", "-nostdin", "-y", ...args], timeoutMs);
+/** Petit serveur : FFMPEG_THREADS=1 réduit nettement la mémoire utilisée, au prix d'un montage plus lent. */
+export const smallServer = () => Number(process.env.FFMPEG_THREADS) || 0;
+export const ffmpeg = (args: string[], timeoutMs = 900_000) => {
+  const n = smallServer();
+  const limits = n ? ["-threads", String(n), "-filter_threads", String(n), "-filter_complex_threads", String(n)] : [];
+  return run("ffmpeg", ["-hide_banner", "-nostdin", "-y", ...limits, ...args.slice(0, -1), ...(n ? ["-threads", String(n)] : []), args.at(-1)!], n ? timeoutMs * 4 : timeoutMs);
+};
 
 type Probe = { duration: number; width: number; height: number; hasAudio: boolean; hasVideo: boolean; transfer: string; tags: Record<string, string> };
 /** Formats admis pour un fichier importé. Une liste de lecture déguisée en MP4 pourrait sinon faire lire d'autres fichiers à ffmpeg. */
 const SAFE = "mov,mp4,m4a,matroska,webm,mp3,wav,ogg";
 
 export async function probe(file: string, untrusted = false): Promise<Probe> {
-  const { out } = await run("ffprobe", [...(untrusted ? ["-protocol_whitelist", "file", "-format_whitelist", SAFE] : []), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], 30_000);
+  const { out } = await run("ffprobe", [...(untrusted ? ["-protocol_whitelist", "file", "-format_whitelist", SAFE] : []), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], 120_000);
   const j = JSON.parse(out) as { format?: { duration?: string; tags?: Record<string, string> }; streams?: { codec_type: string; width?: number; height?: number; color_transfer?: string }[] };
   const v = j.streams?.find((s) => s.codec_type === "video");
   return { duration: Number(j.format?.duration ?? 0), width: v?.width ?? 0, height: v?.height ?? 0, hasVideo: !!v, hasAudio: !!j.streams?.some((s) => s.codec_type === "audio"), transfer: v?.color_transfer ?? "", tags: j.format?.tags ?? {} };

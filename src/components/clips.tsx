@@ -26,7 +26,7 @@ export function ClipSlot({ projectId, scene, onDone }: { projectId: string; scen
   return (
     <div className="space-y-4 rounded-[10px] border border-line-strong p-4">
       {clip ? <p className="flex items-center justify-between gap-3 rounded-lg bg-raised px-3 py-2 text-[14px]"><span className="truncate">{clip.name}</span><button type="button" className="shrink-0 text-mute hover:text-fg" onClick={() => setClip(null)}>Retirer</button></p>
-        : <Drop kind="video" onDone={(f) => setClip(f[0] ?? null)}>Déposez un clip MP4, MOV ou WebM, 60 secondes et 150 Mo au maximum</Drop>}
+        : <Drop kind="video" onDone={(f) => setClip(f[0] ?? null)}>Déposez un clip MP4, MOV ou WebM, 60 secondes au maximum</Drop>}
       <RightsForm value={d} onChange={setD} />
       {error && <Notice tone="bad">{error}</Notice>}
       <div className="flex gap-2">

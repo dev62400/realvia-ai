@@ -5,7 +5,7 @@ export const env = {
   get supabaseUrl() { return must("NEXT_PUBLIC_SUPABASE_URL"); },
   get supabasePublishable() { return must("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"); },
   get supabaseSecret() { return must("SUPABASE_SECRET_KEY"); },
-  get appUrl() { return v("APP_URL") ?? "http://localhost:3000"; },
+  get appUrl() { return v("APP_URL") ?? v("RENDER_EXTERNAL_URL") ?? "http://localhost:3000"; },
   get google() { return v("GEMINI_API_KEY"); },
   /** Clé Google gratuite : textes seulement. Images, voix et vidéos, payantes, ne sont jamais appelées. */
   get googleMedia() { return v("GEMINI_TEXT_ONLY") === "1" ? undefined : v("GEMINI_API_KEY"); },
@@ -18,6 +18,10 @@ export const env = {
   /** Mode bac à sable : images et clips factices, marqués comme tels. Jamais en production. */
   get sandbox() { return v("REALVIA_SANDBOX") === "1"; },
   get adminEmails() { return (v("ADMIN_EMAILS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean); },
+  /** Taille maximale d'un clip importé. 50 Mo au plus avec l'offre gratuite de Supabase. */
+  get maxClipMb() { return Math.min(150, Number(v("MAX_CLIP_MB")) || 150); },
+  /** Plafond de résolution du serveur : 720p, 1080p ou vide. */
+  get maxResolution() { const r = v("MAX_RESOLUTION"); return r === "720p" || r === "1080p" ? r : null; },
   models: {
     get text() { return v("GEMINI_TEXT_MODEL") ?? "gemini-3.8-flash"; },
     get image() { return v("GEMINI_IMAGE_MODEL") ?? "gemini-nano-banana-2.1"; },
