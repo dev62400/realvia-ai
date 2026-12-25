@@ -12,9 +12,9 @@ export const complete = (d: ClipRights) => d.rights && !!d.origin;
 export function RightsForm({ value: d, onChange }: { value: ClipRights; onChange: (d: ClipRights) => void }) {
   return (
     <div className="space-y-4">
-      <Chips label="Origine des clips" value={d.origin} options={[{ id: "reel", label: "Filmés pour de vrai" }, { id: "ia", label: "Créés ou modifiés avec une IA" }]} onChange={(origin) => onChange({ ...d, origin })} />
+      <Chips label="Origine des images" value={d.origin} options={[{ id: "reel", label: "Images réelles" }, { id: "ia", label: "Créées ou modifiées avec une IA" }]} onChange={(origin) => onChange({ ...d, origin })} />
       {d.origin === "ia" && <p className="text-[13.5px] text-mute">La mention « Vidéo générée par IA » sera affichée sur la vidéo.</p>}
-      <label className="flex items-start gap-3 text-[14px]"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-violet" checked={d.rights} onChange={(e) => onChange({ ...d, rights: e.target.checked })} /><span>J&apos;ai les droits sur ces clips, les personnes filmées acceptent d&apos;apparaître dans une publicité, et aucun témoignage n&apos;est inventé.</span></label>
+      <label className="flex items-start gap-3 text-[14px]"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-violet" checked={d.rights} onChange={(e) => onChange({ ...d, rights: e.target.checked })} /><span>J&apos;ai les droits sur ces images, les personnes visibles acceptent d&apos;apparaître dans une publicité, et aucun témoignage n&apos;est inventé.</span></label>
     </div>
   );
 }
@@ -26,7 +26,7 @@ export function ClipSlot({ projectId, scene, onDone }: { projectId: string; scen
   return (
     <div className="space-y-4 rounded-[10px] border border-line-strong p-4">
       {clip ? <p className="flex items-center justify-between gap-3 rounded-lg bg-raised px-3 py-2 text-[14px]"><span className="truncate">{clip.name}</span><button type="button" className="shrink-0 text-mute hover:text-fg" onClick={() => setClip(null)}>Retirer</button></p>
-        : <Drop kind="video" onDone={(f) => setClip(f[0] ?? null)}>Déposez un clip MP4, MOV ou WebM, 60 secondes au maximum</Drop>}
+        : <Drop kind="media" onDone={(f) => setClip(f[0] ?? null)}>Déposez une photo ou un clip de 60 secondes au maximum</Drop>}
       <RightsForm value={d} onChange={setD} />
       {error && <Notice tone="bad">{error}</Notice>}
       <div className="flex gap-2">

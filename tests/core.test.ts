@@ -103,3 +103,10 @@ it("seul le site peut réveiller le montage à la demande", async () => {
   expect(isWorkerCall(workerAuth())).toBe(true);
   for (const bad of [null, "", "Bearer ", `${workerAuth()}x`, workerAuth().replace(/.$/, "z")]) expect(isWorkerCall(bad)).toBe(false);
 });
+
+it("un sous-titre ne mélange jamais deux scènes", () => {
+  const words = [{ t: "au", s: 0, e: 1 }, { t: "choix", s: 1, e: 2, z: 2.1 }, { t: "Composez", s: 2.2, e: 3 }, { t: "?", s: 3, e: 3.1, z: 4 }];
+  expect(chunk(glue(words)).map((g) => g.map((w) => w.t).join(" "))).toEqual(["au choix", "Composez\u00a0?"]);
+  const ass = buildAss({ w: 1080, h: 1920, words: words.slice(0, 2), duration: 6, lastSceneStart: 0, settings: settingsSchema.parse({}), language: "fr", watermark: false, disclose: false });
+  expect(ass).toContain("0:00:02.10,Cap");
+});

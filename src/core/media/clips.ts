@@ -25,3 +25,19 @@ export async function normaliseClip(input: string, output: string, format: Forma
     "-vf", `scale=w='2*round(iw*${k}/2)':h='2*round(ih*${k}/2)':flags=lanczos,${hdr}setsar=1,fps=30,format=yuv420p`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", output], 600_000);
 }
+
+export const isImage = (path: string) => /\.(jpe?g|png|webp)$/i.test(path);
+/** Durée d'une photo à l'écran : le temps de lire son texte, entre 3 et 7 secondes. */
+export const photoSeconds = (line: string) => (line.trim() ? Math.min(7, Math.max(3, Math.round((line.trim().length / 14 + 1.2) * 2) / 2)) : 3);
+
+/** Photo animée : le produit reste entier et net sur un fond flou, avec un zoom lent qui alterne d'une scène à l'autre. */
+export async function photoClip(jpeg: string, output: string, format: Format, resolution: Resolution, seconds: number, zoomOut: boolean): Promise<void> {
+  const { w, h } = frameSize(format, resolution), n = Math.round(seconds * 30), W = w * 2, H = h * 2;
+  // Image composée en double taille puis réduite : sans cela, le zoom avance par saccades d'un pixel.
+  const zoom = zoomOut ? `1.09-0.09*on/${n}` : `1+0.09*on/${n}`;
+  await ffmpeg(["-i", jpeg, "-filter_complex",
+    `[0:v]split[a][b];[a]scale=${w >> 3 << 1}:${h >> 3 << 1}:force_original_aspect_ratio=increase,crop=${w >> 3 << 1}:${h >> 3 << 1},boxblur=14:2,eq=brightness=-0.1:saturation=1.1,scale=${W}:${H}[fond];` +
+    `[b]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[net];[fond][net]overlay=(W-w)/2:(H-h)/2,` +
+    `zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${n}:s=${w}x${h}:fps=30,setsar=1,format=yuv420p[v]`,
+    "-map", "[v]", "-frames:v", String(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-movflags", "+faststart", output], 300_000);
+}

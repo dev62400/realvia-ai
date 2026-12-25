@@ -251,12 +251,14 @@ export type ClipInput = z.infer<typeof clipSchema>;
 export type ClipRights = { rights: boolean; origin: "" | "reel" | "ia" };
 
 function declared(d: ClipRights): boolean {
-  if (d.rights !== true) throw new UserError("Confirmez que vous avez les droits sur ces clips et l'accord des personnes filmées.");
-  if (d.origin !== "reel" && d.origin !== "ia") throw new UserError("Indiquez si ces clips ont été filmés ou créés avec une IA.");
+  if (d.rights !== true) throw new UserError("Confirmez que vous avez les droits sur ces clips et l'accord des personnes visibles.");
+  if (d.origin !== "reel" && d.origin !== "ia") throw new UserError("Indiquez si ces images sont réelles ou créées avec une IA.");
   return d.origin === "ia";
 }
 const sourceOf = (s: Session, path: string) => {
-  if (!path.startsWith(`${s.workspace.id}/uploads/`) || path.includes("..") || !/\.(mp4|mov|webm)$/.test(path)) throw new UserError("Fichier inconnu.");
+  const rest = path.startsWith(`${s.workspace.id}/`) ? path.slice(s.workspace.id.length + 1) : "";
+  // Un fichier importé, ou une photo déjà rangée dans un produit de cet espace.
+  if (!/^uploads\/[\w-]+\.(mp4|mov|webm|jpg|png|webp)$/.test(rest) && !/^products\/[0-9a-f-]{36}\/ref-\d+\.jpg$/.test(rest)) throw new UserError("Fichier inconnu.");
   return path;
 };
 const clipRow = (s: Session, project: string, position: number, c: ClipInput) => ({

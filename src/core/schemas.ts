@@ -63,4 +63,5 @@ export const analysisSchema = z.object({
 });
 export type Analysis = z.infer<typeof analysisSchema>;
 
-export type Word = { t: string; s: number; e: number };
+/** `z` : fin de la scène, portée par son dernier mot. Un sous-titre ne franchit jamais cette limite. */
+export type Word = { t: string; s: number; e: number; z?: number };

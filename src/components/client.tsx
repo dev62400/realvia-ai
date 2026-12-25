@@ -59,9 +59,9 @@ export function Submit({ children, ...p }: ComponentProps<typeof Button>) {
 }
 
 export type Uploaded = { path: string; name: string; preview: string };
-const ACCEPT = { image: "image/jpeg,image/png,image/webp", video: "video/mp4,video/quicktime,video/webm", audio: "audio/mpeg,audio/wav,audio/mp4,audio/x-m4a" };
+const ACCEPT = { media: "video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp", image: "image/jpeg,image/png,image/webp", video: "video/mp4,video/quicktime,video/webm", audio: "audio/mpeg,audio/wav,audio/mp4,audio/x-m4a" };
 export async function upload(kind: keyof typeof ACCEPT, file: File): Promise<Done<Uploaded>> {
-  const r = await createUpload(kind, file.type, file.size);
+  const r = await createUpload(kind === "media" ? (file.type.startsWith("image/") ? "image" : "video") : kind, file.type, file.size);
   if (!r.ok) return r;
   const res = await fetch(r.data.url, { method: "PUT", headers: { "content-type": file.type }, body: file }).catch(() => null);
   return res?.ok ? { ok: true, data: { path: r.data.path, name: file.name, preview: URL.createObjectURL(file) } } : { error: `L'envoi de « ${file.name} » a échoué. Réessayez.` };

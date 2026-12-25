@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { language } from "../src/core/catalog";
 import { admin, done, getMedia, ok, putMedia } from "../src/core/db";
 import { estimateWords } from "../src/core/media/captions";
-import { ClipError, declaresAi, normaliseClip } from "../src/core/media/clips";
+import { ClipError, declaresAi, isImage, normaliseClip, photoClip, photoSeconds } from "../src/core/media/clips";
 import { compose, type Segment } from "../src/core/media/compose";
 import { ffmpeg, probe, speechSpan, withTemp } from "../src/core/media/ffmpeg";
 import { advance, loadProject, setProject, setScene } from "../src/core/pipeline";
@@ -185,16 +185,23 @@ async function sceneAnimate(job: Job) {
 /** Clip fourni par l'utilisateur : converti une fois, puis seuls les sous-titres sont recalculés. */
 async function sceneImport(job: Job, project: Project, scene: Scene) {
   const base = `${project.workspace_id}/projects/${project.id}/${scene.id}`;
-  const clip_path = `${base}-source-${scene.source_path!.split("/").pop()!.replace(/\.\w+$/, "")}.mp4`;
+  const photo = isImage(scene.source_path!), seconds = photoSeconds(scene.line);
+  // La durée d'une photo dépend de son texte : elle fait partie du nom, pour la refaire quand le texte change.
+  const clip_path = `${base}-source-${scene.source_path!.split("/").pop()!.replace(/\.\w+$/, "")}${photo ? `-${seconds * 10}` : ""}.mp4`;
   const fresh = scene.clip_path !== clip_path;
   const meta = await withTemp(async (dir) => {
     const file = `${dir}/c.mp4`;
     if (fresh) {
       const bytes = await getMedia(scene.source_path!);
       await writeFile(`${dir}/in`, bytes);
-      try { await normaliseClip(`${dir}/in`, file, project.brief.format, project.brief.resolution); }
-      catch (e) { throw e instanceof ClipError ? new ProviderError(e.message, false) : new ProviderError("Ce clip n'a pas pu être converti. Essayez un autre format, par exemple MP4.", false, e instanceof Error ? e.message : ""); }
-      if (declaresAi(bytes, (await probe(`${dir}/in`, true)).tags)) await setProject(project.id, { ai_content: true });
+      try {
+        if (photo) {
+          await writeFile(`${dir}/p.jpg`, (await normalise(bytes, 2600)).bytes);
+          await photoClip(`${dir}/p.jpg`, file, project.brief.format, project.brief.resolution, seconds, scene.position % 2 === 1);
+        } else await normaliseClip(`${dir}/in`, file, project.brief.format, project.brief.resolution);
+      }
+      catch (e) { throw e instanceof ProviderError ? e : e instanceof ClipError ? new ProviderError(e.message, false) : new ProviderError("Ce clip n'a pas pu être converti. Essayez un autre format, par exemple MP4.", false, e instanceof Error ? e.message : ""); }
+      if (declaresAi(bytes, photo ? {} : (await probe(`${dir}/in`, true)).tags)) await setProject(project.id, { ai_content: true });
       await putMedia(clip_path, await readFile(file), "video/mp4");
     } else await writeFile(file, await getMedia(clip_path));
     const p = await probe(file);
@@ -208,7 +215,7 @@ async function sceneImport(job: Job, project: Project, scene: Scene) {
   });
   await setScene(scene.id, { ...meta, clip_path, audio_path: null, ...(fresh ? { trim_start: 0, trim_end: 0 } : {}), status: "ready", error: null });
   // L'original, souvent lourd et parfois géolocalisé, n'est plus utile.
-  if (fresh) await admin().storage.from("media").remove([scene.source_path!]);
+  if (fresh && !photo) await admin().storage.from("media").remove([scene.source_path!]);
   await advance(project.id);
 }
 

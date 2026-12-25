@@ -17,17 +17,19 @@ export default async function Page() {
   const [projects, products, characters] = await Promise.all([list<Project>("projects", ws, 8), count("products"), count("characters")]);
   const steps = [
     { done: products > 0, label: "Importer un produit", text: "Un lien Shopify suffit.", href: "/app/produits/nouveau" },
-    { done: characters > 0, label: "Créer un personnage", text: "Il sera réutilisable dans toutes vos vidéos.", href: "/app/personnages/nouveau" },
-    { done: projects.length > 0, label: "Générer une première vidéo", text: "Vous validez les images avant l'animation.", href: "/app/creer" },
+    ...(caps.ready ? [
+      { done: characters > 0, label: "Créer un personnage", text: "Il sera réutilisable dans toutes vos vidéos.", href: "/app/personnages/nouveau" },
+      { done: projects.length > 0, label: "Générer une première vidéo", text: "Vous validez les images avant l'animation.", href: "/app/creer" },
+    ] : [{ done: projects.length > 0, label: "Créer une première vidéo", text: "Avec les photos du produit ou vos propres clips.", href: "/app/clips" }]),
   ];
   return (
     <>
       <AutoRefresh active={projects.some((p) => isWorking(p.status))} />
-      <PageHead title={s.fullName ? `Bonjour ${s.fullName.split(" ")[0]}` : "Tableau de bord"}><ButtonLink href="/app/clips">Monter mes clips</ButtonLink><ButtonLink kind="primary" href="/app/creer">Créer une vidéo</ButtonLink></PageHead>
-      {!caps.ready && <Notice tone="warn" className="mb-7">Aucun moteur IA n&apos;est branché : la génération est indisponible, mais vous pouvez déjà <Link className="underline" href="/app/clips">monter vos propres clips</Link>. {s.isAdmin ? <Link className="underline" href="/app/parametres">Voir les clés à ajouter</Link> : "L'administrateur doit ajouter une clé."}</Notice>}
+      <PageHead title={s.fullName ? `Bonjour ${s.fullName.split(" ")[0]}` : "Tableau de bord"}>{caps.ready && <ButtonLink href="/app/clips">Monter mes clips</ButtonLink>}<ButtonLink kind="primary" href={caps.ready ? "/app/creer" : "/app/clips"}>Créer une vidéo</ButtonLink></PageHead>
+      {!caps.ready && s.isAdmin && <Notice className="mb-7">Vos vidéos se créent gratuitement avec vos photos et vos clips. Les personnages IA, payants, ne sont pas activés : <Link className="underline" href="/app/parametres">voir comment les ajouter</Link>.</Notice>}
       {caps.sandbox && <Notice tone="warn" className="mb-7">Le bac à sable est actif sur cette installation : les médias qu&apos;il produit sont factices.</Notice>}
       {steps.some((x) => !x.done) && (
-        <ol className="mb-10 grid gap-3 md:grid-cols-3">{steps.map((x, i) => (
+        <ol className="mb-10 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{steps.map((x, i) => (
           <li key={x.href}><Link href={x.href} className={cx("card block h-full p-4 transition hover:border-line-strong", x.done && "opacity-55")}><span className={cx("text-[13px]", x.done ? "text-good" : "text-mute")}>{x.done ? "Fait" : `Étape ${i + 1}`}</span><span className="mt-1 block text-[16px] font-medium">{x.label}</span><span className="block text-[14px] text-mute">{x.text}</span></Link></li>
         ))}</ol>
       )}

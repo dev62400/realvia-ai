@@ -37,7 +37,7 @@ export function Editor({ project: p, scenes, voices, hasLogo, canTranslate }: { 
             : <Shot path={shown?.keyframe_path} alt={`Image de la scène ${focus + 1}`} ratio={ratio} working={busy} className="size-full" />}
         </div>
         <div className="mt-4 space-y-3">
-          <p className="flex items-center justify-between"><Status value={p.status} label={clips && p.status === "animating" ? "Préparation des clips" : undefined} />{busy && p.status !== "rendering" && <span className="num text-[13px] text-mute">{doneCount} sur {scenes.length}</span>}{p.output_duration && !busy && <span className="num text-[13px] text-mute">{Number(p.output_duration).toFixed(1)} s · {p.brief.resolution === "4k" ? "4K" : p.brief.resolution} · {p.brief.format}</span>}</p>
+          <p className="flex items-center justify-between"><Status value={p.status} label={clips && p.status === "animating" ? "Préparation des images" : undefined} />{busy && p.status !== "rendering" && <span className="num text-[13px] text-mute">{doneCount} sur {scenes.length}</span>}{p.output_duration && !busy && <span className="num text-[13px] text-mute">{Number(p.output_duration).toFixed(1)} s · {p.brief.resolution === "4k" ? "4K" : p.brief.resolution} · {p.brief.format}</span>}</p>
           {p.error && <Notice tone="bad">{p.error}</Notice>}
           {p.engine === "sandbox" && <Notice tone="warn">Vidéo factice du bac à sable. Elle ne reflète pas la qualité des moteurs IA.</Notice>}
           {!busy && !allReady && <ActButton kind="primary" className="w-full" action={() => animateProject(p.id)}>{noImage.length ? `Générer ${noImage.length} image${noImage.length > 1 ? "s" : ""} (${cost} crédits)` : clips ? "Relancer la préparation (gratuit)" : `Animer ${toAnimate.length} scène${toAnimate.length > 1 ? "s" : ""} (${cost} crédits)`}</ActButton>}
@@ -58,7 +58,7 @@ export function Editor({ project: p, scenes, voices, hasLogo, canTranslate }: { 
           <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {!clips && <ActButton small disabled={busy} action={() => addScene(p.id)}><Plus /> Ajouter une scène</ActButton>}
-              {!adding && <Button small disabled={busy || scenes.length >= 12} onClick={() => setAdding(true)}><VideoCamera /> Ajouter mon clip</Button>}
+              {!adding && <Button small disabled={busy || scenes.length >= 12} onClick={() => setAdding(true)}><VideoCamera /> {clips ? "Ajouter une photo ou un clip" : "Ajouter mon clip"}</Button>}
             </div>
             <ActButton small kind="danger" disabled={busy} confirm="Confirmer la suppression" action={async () => { const r = await deleteItem("project", p.id); if (r.ok) router.push("/app/projets"); return r; }}><Trash /> Supprimer la vidéo</ActButton>
           </div>
@@ -74,7 +74,7 @@ export function Editor({ project: p, scenes, voices, hasLogo, canTranslate }: { 
 function SceneCard({ p, s, i, last, busy, onFocus }: { p: Project; s: Scene; i: number; last: boolean; busy: boolean; onFocus: () => void }) {
   const from = () => ({ kind: s.kind, line: s.line, action: s.action, shot: s.shot, trimStart: Number(s.trim_start), trimEnd: Number(s.trim_end) });
   const [d, setD] = useState(from);
-  const { pending, error, run } = useAct(), [swap, setSwap] = useState(false), own = !!s.source_path;
+  const { pending, error, run } = useAct(), [swap, setSwap] = useState(false), own = !!s.source_path, photo = /\.(jpe?g|png|webp)$/.test(s.source_path ?? "");
   useEffect(() => setD(from()), [s.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = JSON.stringify(d) !== JSON.stringify(from()), working = isWorking(s.status), max = Math.max(0, own ? Number(s.clip_duration ?? 0) - 1 : Number(s.clip_duration ?? 0) / 2 - 0.3);
   return (
@@ -84,7 +84,7 @@ function SceneCard({ p, s, i, last, busy, onFocus }: { p: Project; s: Scene; i: 
           : <button type="button" onClick={onFocus} className="block w-full" aria-label={`Afficher la scène ${i + 1}`}><Shot path={s.keyframe_path} alt={`Scène ${i + 1}`} ratio={p.brief.format.replace(":", "/")} working={working} className="rounded-lg" /></button>}
       </div>
       <div className="min-w-0 space-y-2.5">
-        <div className="flex items-center gap-3 text-[14px]"><span className="num font-semibold">Scène {i + 1}</span><Status value={s.status} label={own && s.status === "clip_pending" ? "Préparation du clip" : undefined} />
+        <div className="flex items-center gap-3 text-[14px]"><span className="num font-semibold">Scène {i + 1}</span><Status value={s.status} label={own && s.status === "clip_pending" ? "Préparation" : undefined} />
           <span className="ml-auto flex">
             <IconAct label={`Monter la scène ${i + 1}`} disabled={busy || i === 0} action={() => moveScene(p.id, s.id, -1)}><ArrowUp size={17} /></IconAct>
             <IconAct label={`Descendre la scène ${i + 1}`} disabled={busy || last} action={() => moveScene(p.id, s.id, 1)}><ArrowDown size={17} /></IconAct>
@@ -93,9 +93,9 @@ function SceneCard({ p, s, i, last, busy, onFocus }: { p: Project; s: Scene; i: 
         {s.error && <Notice tone="bad">{s.error}</Notice>}
         <textarea aria-label={own ? "Texte des sous-titres" : "Réplique"} className="field min-h-16 text-[16px]" maxLength={own ? 800 : 220} disabled={busy} value={d.line} placeholder={own ? "Pas de sous-titres" : "Sans parole"} onChange={(e) => setD({ ...d, line: e.target.value })} />
         {checkText(d.line).map((x) => <p key={x.message} className={cx("text-[13.5px]", x.level === "block" ? "text-bad" : "text-warn")}>« {x.excerpt} » : {x.message}</p>)}
-        <details className="text-[14px]"><summary className="w-fit text-mute hover:text-fg">{own ? "Son et coupe" : "Jeu, cadrage et coupe"}</summary>
+        <details className="text-[14px]"><summary className="w-fit text-mute hover:text-fg">{photo ? "Coupe" : own ? "Son et coupe" : "Jeu, cadrage et coupe"}</summary>
           <div className="mt-3 space-y-3">
-            {own ? <label className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-violet" disabled={busy} checked={d.kind === "talking"} onChange={(e) => setD({ ...d, kind: e.target.checked ? "talking" : "broll" })} /> Garder le son du clip</label> : <>
+            {photo ? null : own ? <label className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-violet" disabled={busy} checked={d.kind === "talking"} onChange={(e) => setD({ ...d, kind: e.target.checked ? "talking" : "broll" })} /> Garder le son du clip</label> : <>
             <Field label="Action"><input className="field" maxLength={400} disabled={busy} value={d.action} onChange={(e) => setD({ ...d, action: e.target.value })} /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Cadrage"><input className="field" maxLength={200} disabled={busy} value={d.shot} onChange={(e) => setD({ ...d, shot: e.target.value })} /></Field>
@@ -109,7 +109,7 @@ function SceneCard({ p, s, i, last, busy, onFocus }: { p: Project; s: Scene; i: 
           {dirty ? <><Button small kind="solid" disabled={pending || busy} onClick={() => run(() => updateScene(p.id, s.id, d))}>{pending ? "Vérification…" : "Enregistrer"}</Button><Button small kind="quiet" onClick={() => setD(from())}>Annuler</Button></> : <>
             {!own && <ActButton small disabled={busy} action={() => regenerateScene(p.id, s.id, "keyframe")}><ImageIcon /> {s.keyframe_path ? "Refaire l'image" : "Créer l'image"} ({p.engine === "sandbox" ? 1 : keyframeCredits(p.brief.resolution)})</ActButton>}
             {!own && s.keyframe_path && <ActButton small disabled={busy} action={() => regenerateScene(p.id, s.id, "animate")}>{s.clip_path ? <ArrowsClockwise /> : <FilmStrip />} {s.clip_path ? "Refaire la scène" : "Animer"} ({costOf(p, s)})</ActButton>}
-            {!swap && <Button small disabled={busy} onClick={() => setSwap(true)}><VideoCamera /> {own ? "Remplacer le clip" : "Utiliser mon clip"}</Button>}
+            {!swap && <Button small disabled={busy} onClick={() => setSwap(true)}><VideoCamera /> {photo ? "Remplacer la photo" : own ? "Remplacer le clip" : "Utiliser mon clip"}</Button>}
           </>}
         </div>
         {swap && <ClipSlot projectId={p.id} scene={s} onDone={() => setSwap(false)} />}

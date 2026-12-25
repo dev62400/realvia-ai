@@ -40,12 +40,14 @@ export async function compose(o: {
       `${frame},setsar=1,fps=${FPS},tpad=stop_mode=clone:stop_duration=2,format=yuv420p[v];` +
       `[${audio}]aresample=48000,aformat=channel_layouts=stereo,apad,afade=t=in:d=0.015,afade=t=out:st=${Math.max(0, len - 0.03)}:d=0.03[a]`,
       "-map", "[v]", "-map", "[a]", "-t", String(len), "-c:v", "libx264", "-preset", hurry() ? "ultrafast" : "veryfast", "-crf", "15", "-c:a", "pcm_s16le", file]);
+    const first = words.length;
     for (const x of s.words) {
       const a = x.s - s.trimStart, b = Math.min(x.e - s.trimStart, len);
       if (b > 0 && a < len) words.push({ t: x.t, s: clock + Math.max(0, a), e: clock + b });
     }
     parts.push({ file, duration: len });
     clock += len;
+    if (words.length > first) words.at(-1)!.z = clock;
   }
 
   await writeFile(`${o.dir}/list.txt`, parts.map((p) => `file '${p.file}'`).join("\n"));

@@ -81,6 +81,20 @@ it("convertit une vidéo HDR d'iPhone et rétablit la mention IA quand le fichie
   expect((await probe(await save(project.output_path!, "ia-out.mp4"))).tags.ai_generated).toBe("true");
 }, 90_000);
 
+it("transforme les photos d'un produit en scènes animées, plus longues quand le texte est long", async () => {
+  const jpg = make("photo.jpg", ["-f", "lavfi", "-i", "testsrc2=s=800x800", "-frames:v", "1"]), png = make("large.png", ["-f", "lavfi", "-i", "testsrc2=s=1200x500", "-frames:v", "1"]);
+  const { project, scenes, rows } = await clips([{ bytes: jpg, ext: "jpg", kind: "broll", line: "Coffret parfum" }, { bytes: png, ext: "png", kind: "broll", line: "Un texte nettement plus long, qui demande davantage de temps pour être lu en entier." }]);
+  expect(project).toMatchObject({ status: "ready", error: null, ai_content: false });
+  expect(Number(scenes[0]!.clip_duration)).toBeCloseTo(3, 1); expect(Number(scenes[1]!.clip_duration)).toBeCloseTo(7, 1);
+  expect(await probe(await save(project.output_path!, "photos.mp4"))).toMatchObject({ width: 720, height: 1280, hasAudio: true });
+  // La photo d'origine reste disponible : changer le texte refait la scène à la bonne durée.
+  await expect(getMedia(rows[0]!.source_path!)).resolves.toBeTruthy();
+  const line = "Un nouveau texte, assez long pour rester cinq secondes à l'écran.";
+  await admin().from("scenes").update({ line }).eq("id", scenes[0]!.id);
+  await launch(project, [{ ...scenes[0]!, line }], "animate"); await drain();
+  expect(Number((await loadProject(project.id)).scenes[0]!.clip_duration)).toBeGreaterThan(5);
+}, 90_000);
+
 it("refuse une liste de lecture déguisée, un clip trop long et un fichier illisible", async () => {
   writeFileSync(join(dir, "secret.mp4"), make("s.mp4", src("360x640", 2)));
   const trap = Buffer.from(`ffconcat version 1.0\nfile '${join(dir, "secret.mp4")}'\n`), hls = Buffer.from(`#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nfile://${join(dir, "secret.mp4")}\n#EXT-X-ENDLIST\n`);

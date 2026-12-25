@@ -11,10 +11,12 @@ const ITEMS: [string, string, Icon][] = [
   ["/app/projets", "Mes projets", FilmSlate], ["/app/bibliotheque", "Bibliothèque", FolderOpen], ["/app/marque", "Identité de marque", PaintBrush], ["/app/abonnement", "Abonnement", CreditCard], ["/app/parametres", "Paramètres", GearSix],
 ];
 
-export function Nav({ workspace, credits, plan, admin }: { workspace: string; credits: number | null; plan: string; admin: boolean }) {
+export function Nav({ workspace, credits, plan, admin, ai, scripts }: { ai: boolean; scripts: boolean; workspace: string; credits: number | null; plan: string; admin: boolean }) {
   const path = usePathname(), [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
-  const items = admin ? [...ITEMS, ["/admin", "Administration", ShieldCheck] as [string, string, Icon]] : ITEMS;
+  // Le menu ne montre que ce qui marche : sans moteur IA, « Créer une vidéo » ouvre le montage gratuit.
+  const base = ITEMS.filter(([href]) => (ai || !["/app/clips", "/app/personnages"].includes(href)) && (scripts || href !== "/app/scripts")).map((x) => (!ai && x[0] === "/app/creer" ? (["/app/clips", x[1], x[2]] as typeof x) : x));
+  const items = admin ? [...base, ["/admin", "Administration", ShieldCheck] as [string, string, Icon]] : base;
   return (
     <>
       <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-ink px-4 lg:hidden"><Link href="/app"><Logo /></Link><button type="button" aria-label={open ? "Fermer le menu" : "Ouvrir le menu"} aria-expanded={open} onClick={() => setOpen(!open)} className="grid size-10 place-items-center">{open ? <X size={22} /> : <List size={22} />}</button></div>

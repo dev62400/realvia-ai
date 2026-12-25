@@ -4,24 +4,37 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Chips, Drop, useAct, type Uploaded } from "@/components/client";
 import { complete, NO_RIGHTS, RightsForm } from "@/components/clips";
-import { Button, cx, Field, Notice } from "@/components/ui";
+import { Button, cx, Field, media, Notice } from "@/components/ui";
 import { FORMATS, LANGUAGES, RESOLUTIONS, type Format, type Resolution } from "@/core/catalog";
 import { checkText } from "@/core/compliance";
 import { allowsResolution, type Plan } from "@/core/plans";
 import { createFromClips, type ClipRights } from "@/server/actions/projects";
 
-type Clip = Uploaded & { line: string; sound: boolean };
+type Clip = Uploaded & { line: string; sound: boolean; photo: boolean };
+type StudioProduct = { id: string; name: string; images: string[]; claims: string[]; description: string };
+const isPhoto = (path: string) => /\.(jpg|png|webp)$/.test(path);
 
-export function ClipStudio({ products, plan, maxMb, banned, script, initial }: { products: { id: string; name: string }[]; plan: Plan; maxMb: number; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
+/** Une scène par photo, avec un premier texte tiré de la fiche du produit. Tout reste modifiable. */
+function fromProduct(p: StudioProduct): Clip[] {
+  const facts = [...p.claims, ...p.description.split(/[.!?\n•]+/)].map((x) => x.trim()).filter((x) => x.length >= 12 && x.length <= 90 && !checkText(x).length);
+  const images = p.images.slice(0, 5);
+  return images.map((path, i) => ({
+    path, name: `Photo ${i + 1} du produit`, preview: media(path)!, photo: true, sound: false,
+    line: i === 0 ? p.name.slice(0, 90) : i === images.length - 1 ? "À retrouver sur notre boutique." : facts[i - 1] ?? "",
+  }));
+}
+
+export function ClipStudio({ products, plan, maxMb, banned, script, initial }: { products: StudioProduct[]; plan: Plan; maxMb: number; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
   const router = useRouter(), go = useAct();
-  const [clips, setClips] = useState<Clip[]>([]), [d, setD] = useState<ClipRights>(NO_RIGHTS);
+  const [clips, setClips] = useState<Clip[]>(() => { const p = !script.length && products.find((x) => x.id === initial.product); return p ? fromProduct(p) : []; }), [d, setD] = useState<ClipRights>(NO_RIGHTS);
   const [o, setO] = useState({ title: "", productId: initial.product, language: initial.language, format: "9:16" as Format, resolution: (plan.maxResolution === "720p" ? "720p" : "1080p") as Resolution });
   const edit = (i: number, p: Partial<Clip>) => setClips((cs) => cs.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const move = (i: number, dir: 1 | -1) => setClips((cs) => { const n = [...cs]; [n[i], n[i + dir]] = [n[i + dir]!, n[i]!]; return n; });
   // Les répliques du script se rangent dans l'ordre des clips déposés.
-  const add = (f: Uploaded[]) => setClips((cs) => [...cs, ...f.map((x, k) => ({ ...x, line: script[cs.length + k]?.line ?? "", sound: true }))].slice(0, 12));
+  const add = (f: Uploaded[]) => setClips((cs) => [...cs, ...f.map((x, k) => ({ ...x, line: script[cs.length + k]?.line ?? "", photo: isPhoto(x.path), sound: !isPhoto(x.path) }))].slice(0, 12));
+  const chosen = products.find((p) => p.id === o.productId), unused = chosen ? fromProduct(chosen).filter((c) => !clips.some((x) => x.path === c.path)) : [];
   const blocked = clips.some((c) => checkText(c.line, banned).some((x) => x.level === "block"));
-  const missing = !clips.length ? "Ajoutez au moins un clip." : blocked ? "Corrigez les textes signalés." : !complete(d) ? "Complétez la déclaration ci-dessus." : null;
+  const missing = !clips.length ? "Ajoutez au moins une photo ou un clip." : blocked ? "Corrigez les textes signalés." : !complete(d) ? "Complétez la déclaration ci-dessus." : null;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] xl:gap-14">
@@ -30,16 +43,18 @@ export function ClipStudio({ products, plan, maxMb, banned, script, initial }: {
           <ol className="mt-4 space-y-3">{script.map((x, i) => <li key={i} className={cx("grid grid-cols-[24px_minmax(0,1fr)]", clips[i] && "opacity-50")}><span className="num text-mute">{i + 1}</span><div><p className="text-[17px]">{x.line || "Sans parole"}</p>{x.action && <p className="text-[14px] text-mute">{x.action}</p>}</div></li>)}</ol></section>}
         {clips.length > 0 && <ol className="space-y-3">{clips.map((c, i) => (
           <li key={c.path} className="card grid grid-cols-[84px_minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[112px_minmax(0,1fr)]">
-            <video src={c.preview} controls={false} muted playsInline preload="metadata" onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} className="w-full rounded-lg bg-raised object-cover" style={{ aspectRatio: o.format.replace(":", "/") }} />
+            {c.photo ? <img src={c.preview} alt="" className="w-full rounded-lg bg-raised object-contain" style={{ aspectRatio: o.format.replace(":", "/") }} />
+              : <video src={c.preview} controls={false} muted playsInline preload="metadata" onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} className="w-full rounded-lg bg-raised object-cover" style={{ aspectRatio: o.format.replace(":", "/") }} />}
             <div className="min-w-0 space-y-2.5">
-              <div className="flex items-center gap-2 text-[14px]"><span className="num shrink-0 font-semibold">Clip {i + 1}</span><span className="truncate text-mute">{c.name}</span>
-                <span className="ml-auto flex shrink-0">{([["Monter", ArrowUp, i === 0, () => move(i, -1)], ["Descendre", ArrowDown, i === clips.length - 1, () => move(i, 1)], ["Retirer", Trash, false, () => setClips((cs) => cs.filter((_, k) => k !== i))]] as const).map(([l, I, off, fn]) => <button key={l} type="button" aria-label={`${l} le clip ${i + 1}`} disabled={off} onClick={fn} className="grid size-8 place-items-center rounded-md text-mute hover:bg-raised hover:text-fg disabled:opacity-30"><I size={17} /></button>)}</span></div>
-              <Field label="Texte des sous-titres"><textarea className="field min-h-16 text-[16px]" maxLength={800} value={c.line} placeholder="Écrivez ce qui est dit dans le clip. Vide : pas de sous-titres." onChange={(e) => edit(i, { line: e.target.value })} /></Field>
+              <div className="flex items-center gap-2 text-[14px]"><span className="num shrink-0 font-semibold">Scène {i + 1}</span><span className="truncate text-mute">{c.name}</span>
+                <span className="ml-auto flex shrink-0">{([["Monter", ArrowUp, i === 0, () => move(i, -1)], ["Descendre", ArrowDown, i === clips.length - 1, () => move(i, 1)], ["Retirer", Trash, false, () => setClips((cs) => cs.filter((_, k) => k !== i))]] as const).map(([l, I, off, fn]) => <button key={l} type="button" aria-label={`${l} la scène ${i + 1}`} disabled={off} onClick={fn} className="grid size-8 place-items-center rounded-md text-mute hover:bg-raised hover:text-fg disabled:opacity-30"><I size={17} /></button>)}</span></div>
+              <Field label={c.photo ? "Texte à l'écran" : "Texte des sous-titres"}><textarea className="field min-h-16 text-[16px]" maxLength={800} value={c.line} placeholder={c.photo ? "Texte affiché sur cette photo. Vide : pas de texte." : "Écrivez ce qui est dit dans le clip. Vide : pas de sous-titres."} onChange={(e) => edit(i, { line: e.target.value })} /></Field>
               {checkText(c.line, banned).map((x) => <p key={x.message} className={cx("text-[13.5px]", x.level === "block" ? "text-bad" : "text-warn")}>« {x.excerpt} » : {x.message}</p>)}
-              <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" className="size-4 accent-violet" checked={c.sound} onChange={(e) => edit(i, { sound: e.target.checked })} /> Garder le son du clip</label>
+              {!c.photo && <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" className="size-4 accent-violet" checked={c.sound} onChange={(e) => edit(i, { sound: e.target.checked })} /> Garder le son du clip</label>}
             </div>
           </li>))}</ol>}
-        {clips.length < 12 && <Drop kind="video" multiple onDone={add}>{clips.length ? "Ajouter d'autres clips" : "Déposez vos clips ici, ou touchez pour les choisir"}<span className="mt-1 block text-[13px]">MP4, MOV ou WebM · 60 secondes et {maxMb} Mo par clip · 6 à la fois</span></Drop>}
+        {unused.length > 0 && clips.length < 12 && <Button onClick={() => setClips((cs) => [...cs, ...unused].slice(0, 12))}>{unused.length > 1 ? `Ajouter les ${unused.length} photos du produit` : "Ajouter la photo du produit"}</Button>}
+        {clips.length < 12 && <Drop kind="media" multiple onDone={add}>{clips.length ? "Ajouter des photos ou des clips" : "Déposez vos photos et vos clips ici, ou touchez pour les choisir"}<span className="mt-1 block text-[13px]">Photos JPG, PNG, WebP · clips MP4, MOV, WebM · 60 secondes et {maxMb} Mo par clip · 6 à la fois</span></Drop>}
         {clips.length > 0 && <section className="border-t border-line pt-6"><RightsForm value={d} onChange={setD} /></section>}
       </div>
       <div className="space-y-5 lg:sticky lg:top-8 lg:self-start">

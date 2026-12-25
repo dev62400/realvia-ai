@@ -19,7 +19,7 @@ export function estimateWords(text: string, start: number, end: number): Word[] 
 export function glue(words: Word[]): Word[] {
   return words.reduce<Word[]>((out, w) => {
     const prev = out.at(-1);
-    if (prev && !/[\p{L}\p{N}]/u.test(w.t)) out[out.length - 1] = { t: `${prev.t}\u00a0${w.t}`, s: prev.s, e: w.e };
+    if (prev && prev.z === undefined && !/[\p{L}\p{N}]/u.test(w.t)) out[out.length - 1] = { t: `${prev.t}\u00a0${w.t}`, s: prev.s, e: w.e, ...(w.z !== undefined ? { z: w.z } : {}) };
     else out.push(w);
     return out;
   }, []);
@@ -32,7 +32,7 @@ export function chunk(words: Word[], maxChars = 18, maxWords = 4): Word[][] {
   for (const w of words) {
     const len = cur.reduce((n, x) => n + x.t.length + 1, 0) + w.t.length;
     const prev = cur.at(-1);
-    if (prev && (len > maxChars || cur.length >= maxWords || /[.!?…:;]$/.test(prev.t) || w.s - prev.e > 0.6)) { out.push(cur); cur = []; }
+    if (prev && (prev.z !== undefined || len > maxChars || cur.length >= maxWords || /[.!?…:;]$/.test(prev.t) || w.s - prev.e > 0.6)) { out.push(cur); cur = []; }
     cur.push(w);
   }
   if (cur.length) out.push(cur);
@@ -71,7 +71,7 @@ export function buildAss(o: { w: number; h: number; words: Word[]; duration: num
     groups.forEach((g, gi) => {
       const from = g[0]!.s;
       const next = groups[gi + 1]?.[0]?.s ?? o.duration;
-      const to = Math.min(next, g.at(-1)!.e + 0.45);
+      const to = Math.min(next, g.at(-1)!.e + 0.45, g.at(-1)!.z ?? Infinity);
       const label = (t: string) => safe(sober ? t : t.toLocaleUpperCase(o.language));
       if (sober) return add(2, from, to, "Cap", `{\\an5\\pos(${w / 2},${y})\\fad(90,60)}${g.map((x) => label(x.t)).join(" ")}`);
       g.forEach((active, i) => {
