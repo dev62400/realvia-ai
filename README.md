@@ -56,7 +56,15 @@ Les comptes dont l'e-mail figure dans `ADMIN_EMAILS` sont illimités : ni crédi
 
 Les clés restent sur le serveur et le worker. Seules l'adresse et la clé publique Supabase arrivent dans le navigateur.
 
-## Mettre en ligne gratuitement, pour ses propres essais
+## Mettre en ligne sur Vercel, sans serveur permanent
+
+`vercel.json` suffit : le site est servi par Vercel, et chaque montage est lancé à la demande par `/api/worker` (5 minutes au plus). Une seule valeur est à saisir, `SUPABASE_SECRET_KEY`. L'adresse et la clé publique de la base sont dans `.env.production`.
+
+- Réglages par défaut sur Vercel : 1080p et 50 Mo par clip, la limite de l'offre gratuite de Supabase.
+- Dans Supabase, **Authentication > URL Configuration**, mettez l'adresse du site en *Site URL* et ajoutez-la, suivie de `/**`, aux adresses de redirection.
+- L'offre gratuite (Hobby) est réservée à un usage personnel, non commercial. Passez à une offre payante avant de vendre l'accès au site.
+
+## Mettre en ligne sur un petit serveur (Render ou équivalent)
 
 Un projet Supabase gratuit et un service Render gratuit suffisent pour monter ses clips. Site et worker tournent dans le même conteneur (`npm run solo`), décrit par `render.yaml`.
 

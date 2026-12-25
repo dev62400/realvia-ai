@@ -1,10 +1,13 @@
+import { after } from "next/server";
 import type { ReactNode } from "react";
 import { Nav } from "@/components/nav";
 import { Notice } from "@/components/ui";
+import { nudge } from "@/server/nudge";
 import { planFor, requireSession } from "@/server/session";
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const s = await requireSession();
+  after(() => nudge(s.workspace.id));
   return (
     <div className="lg:flex">
       <Nav workspace={s.workspace.name} credits={s.isAdmin ? null : s.workspace.credits} plan={planFor(s).name} admin={s.isAdmin} />

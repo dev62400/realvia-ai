@@ -97,3 +97,9 @@ it("le mode personnel, où tout compte est administrateur, ne s'active jamais av
     expect(env.personal).toBe(false);
   } finally { delete process.env.REALVIA_PERSO; Object.assign(process.env, keep); }
 });
+
+it("seul le site peut réveiller le montage à la demande", async () => {
+  const { isWorkerCall, workerAuth } = await import("@/core/kick");
+  expect(isWorkerCall(workerAuth())).toBe(true);
+  for (const bad of [null, "", "Bearer ", `${workerAuth()}x`, workerAuth().replace(/.$/, "z")]) expect(isWorkerCall(bad)).toBe(false);
+});

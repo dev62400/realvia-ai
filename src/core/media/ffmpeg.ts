@@ -3,9 +3,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// Vercel n'a pas ffmpeg : deux binaires y sont installés et joints à `/api/worker` (vercel.json, next.config.ts).
+const BIN: Record<string, string> = process.env.VERCEL ? { ffmpeg: "ffmpeg-static/ffmpeg", ffprobe: "@ffprobe-installer/linux-x64/ffprobe" } : {};
+const locate = (name: string) => (BIN[name] ? join(/* turbopackIgnore: true */ process.cwd(), "node_modules", BIN[name]) : name);
+/** Police des sous-titres, livrée avec le projet pour un rendu identique partout. */
+export const FONTS = join(/* turbopackIgnore: true */ process.cwd(), "assets/fonts");
+
 function run(bin: string, args: string[], timeoutMs: number): Promise<{ out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    const p = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(locate(bin), args, { stdio: ["ignore", "pipe", "pipe"] });
     let out = "", err = "";
     const timer = setTimeout(() => p.kill("SIGKILL"), timeoutMs);
     p.stdout.on("data", (d) => (out += d));
@@ -21,6 +27,8 @@ function run(bin: string, args: string[], timeoutMs: number): Promise<{ out: str
 
 /** Petit serveur : FFMPEG_THREADS=1 réduit nettement la mémoire utilisée, au prix d'un montage plus lent. */
 export const smallServer = () => Number(process.env.FFMPEG_THREADS) || 0;
+/** Montage plus rapide, fichier un peu plus lourd : petit serveur, ou durée limitée par l'hébergeur. */
+export const hurry = () => smallServer() > 0 || !!process.env.VERCEL;
 export const ffmpeg = (args: string[], timeoutMs = 900_000) => {
   const n = smallServer();
   const limits = n ? ["-threads", String(n), "-filter_threads", String(n), "-filter_complex_threads", String(n)] : [];

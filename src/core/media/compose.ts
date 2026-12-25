@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { frameSize, type Format, type Resolution } from "../catalog";
 import type { Settings, Word } from "../schemas";
 import { buildAss } from "./captions";
-import { ffmpeg, probe, smallServer } from "./ffmpeg";
+import { ffmpeg, FONTS, hurry, probe } from "./ffmpeg";
 
 export type Segment = { clip: string; voice: string | null; words: Word[]; trimStart: number; trimEnd: number; mute?: boolean; own?: boolean };
 const FPS = 30;
@@ -39,7 +39,7 @@ export async function compose(o: {
     await ffmpeg([...args, "-filter_complex",
       `${frame},setsar=1,fps=${FPS},tpad=stop_mode=clone:stop_duration=2,format=yuv420p[v];` +
       `[${audio}]aresample=48000,aformat=channel_layouts=stereo,apad,afade=t=in:d=0.015,afade=t=out:st=${Math.max(0, len - 0.03)}:d=0.03[a]`,
-      "-map", "[v]", "-map", "[a]", "-t", String(len), "-c:v", "libx264", "-preset", smallServer() ? "ultrafast" : "veryfast", "-crf", "15", "-c:a", "pcm_s16le", file]);
+      "-map", "[v]", "-map", "[a]", "-t", String(len), "-c:v", "libx264", "-preset", hurry() ? "ultrafast" : "veryfast", "-crf", "15", "-c:a", "pcm_s16le", file]);
     for (const x of s.words) {
       const a = x.s - s.trimStart, b = Math.min(x.e - s.trimStart, len);
       if (b > 0 && a < len) words.push({ t: x.t, s: clock + Math.max(0, a), e: clock + b });
@@ -63,7 +63,7 @@ export async function compose(o: {
     graph.push(`[${next}:v]scale=${lw}:${Math.round(lw * 0.6)}:force_original_aspect_ratio=decrease,format=rgba[logo]`, `[${v}][logo]overlay=${x}:${m}[vl]`);
     v = "vl"; next++;
   }
-  graph.push(`[${v}]ass=${o.dir}/o.ass[vout]`);
+  graph.push(`[${v}]ass=${o.dir}/o.ass:fontsdir=${FONTS}[vout]`);
   if (o.music) {
     inputs.push("-stream_loop", "-1", "-i", o.music);
     graph.push(
@@ -75,7 +75,7 @@ export async function compose(o: {
 
   const file = `${o.dir}/final.mp4`, poster = `${o.dir}/poster.jpg`;
   await ffmpeg([...inputs, "-filter_complex", graph.join(";"), "-map", "[vout]", "-map", "[aout]", "-t", clock.toFixed(3),
-    "-c:v", "libx264", "-preset", smallServer() ? "veryfast" : "medium", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS),
+    "-c:v", "libx264", "-preset", hurry() ? "veryfast" : "medium", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS),
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart+use_metadata_tags",
     ...(o.disclose ? ["-metadata", "comment=AI-generated content (Realvia AI)", "-metadata", "ai_generated=true"] : []), file]);
   await ffmpeg(["-ss", String(Math.min(0.6, clock / 3)), "-i", file, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "4", poster]);

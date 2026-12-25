@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { env } from "./env";
+import { kick } from "./kick";
 
 let client: SupabaseClient | null = null;
 /** Client à droits complets : serveur et worker uniquement. Toujours filtrer par workspace_id. */
@@ -37,6 +38,7 @@ export type NewJob = { type: "product_analyze" | "character_generate" | "scene_k
 export async function enqueue(workspaceId: string, reason: string, jobs: NewJob[]): Promise<"ok" | "insufficient_credits" | "suspended" | "already_running"> {
   const { data, error } = await admin().rpc("enqueue_jobs", { p_workspace: workspaceId, p_reason: reason, p_jobs: jobs });
   if (error) throw new Error(error.message);
+  if (data === "ok") await kick(jobs.length);
   return data;
 }
 export async function moveCredits(workspaceId: string, delta: number, reason: string, ref?: string): Promise<boolean> {
