@@ -30,7 +30,7 @@ function fromProduct(p: StudioProduct): Clip[] {
 export function ClipStudio({ products, plan, maxMb, voices, banned, script, initial }: { products: StudioProduct[]; plan: Plan; maxMb: number; voices: VoiceOption[]; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
   const router = useRouter(), go = useAct();
   const [clips, setClips] = useState<Clip[]>(() => { const p = !script.length && products.find((x) => x.id === initial.product); return p ? fromProduct(p) : []; }), [d, setD] = useState<ClipRights>(NO_RIGHTS);
-  const [voice, setVoice] = useState<Voice | null>(() => { const v = clips.length ? voices[0] : undefined; return v ? { provider: v.provider, id: v.id, name: v.name } : null; });
+  const [voice, setVoice] = useState<Voice | null>(() => { const v = voices[0]; return v ? { provider: v.provider, id: v.id, name: v.name } : null; });
   const [o, setO] = useState({ title: "", productId: initial.product, language: initial.language, format: "9:16" as Format, resolution: (plan.maxResolution === "720p" ? "720p" : "1080p") as Resolution });
   const edit = (i: number, p: Partial<Clip>) => setClips((cs) => cs.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const move = (i: number, dir: 1 | -1) => setClips((cs) => { const n = [...cs]; [n[i], n[i + dir]] = [n[i + dir]!, n[i]!]; return n; });
