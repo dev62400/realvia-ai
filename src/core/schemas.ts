@@ -38,6 +38,8 @@ export const settingsSchema = z.object({
   offerTiming: z.enum(["fin", "toujours"]).default("fin"),
   musicPath: z.string().max(200).nullable().default(null),
   musicVolume: z.coerce.number().min(0).max(1).default(0.25),
+  /** Cadrage des clips importés : recadrés pour remplir l'image, ou entiers sur fond flou. */
+  clipFit: z.enum(["remplir", "entier"]).default("remplir"),
   disclosurePosition: z.enum(["haut-gauche", "haut-droite", "bas-gauche"]).default("haut-gauche"),
 });
 export type Settings = z.infer<typeof settingsSchema>;

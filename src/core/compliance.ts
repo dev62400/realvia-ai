@@ -7,7 +7,7 @@ export type Issue = { level: "block" | "warn"; message: string; excerpt: string 
 const RULES: { level: Issue["level"]; message: string; re: RegExp }[] = [
   {
     level: "block",
-    message: "Faux témoignage : un personnage IA ne peut pas raconter une expérience d'achat ou d'usage personnelle.",
+    message: "Faux témoignage : Realvia refuse les récits personnels d'achat ou d'usage, car leur authenticité ne peut pas être vérifiée.",
     re: /\b(?:je l['’]ai|j['’]ai)\s+(?:enfin\s+|vraiment\s+|tout\s+)?(?:test[ée]e?s?|essay[ée]e?s?|utilis[ée]e?s?|achet[ée]e?s?|command[ée]e?s?|adopt[ée]e?s?|reçue?s?)|\bje l['’](?:utilise|adore|ai adopt)|\bdepuis que (?:je l['’]|j['’]ai)|(?:chang[ée]|transform[ée]) ma vie|\bmes? (?:cheveux|peau|visage|boutons|douleurs) (?:est|sont|a|ont)\b|\bma peau (?:est|a|n)|\ben tant que client/iu,
   },
   {

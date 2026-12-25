@@ -28,6 +28,11 @@ npm run worker
 
 Sans clé IA, mettez `REALVIA_SANDBOX=1` : tout le parcours fonctionne avec des images et des voix factices, marquées « BAC À SABLE ».
 
+## Utiliser Realvia sans payer
+
+- **Monter mes clips** (`/app/clips`) fonctionne sans aucune clé : vous importez vos vidéos, Realvia ajoute sous-titres, prix, logo et musique, puis exporte le MP4. Aucun crédit n'est débité.
+- `GEMINI_TEXT_ONLY=1` avec une clé Google gratuite active les scripts, l'analyse du produit et la traduction. Les images, voix et vidéos payantes ne sont alors jamais appelées. Google peut utiliser les données envoyées avec l'offre gratuite pour améliorer ses produits : à éviter pour les données de vos clients.
+
 ## Clés à fournir
 
 | Variable | Ce qu'elle débloque | Où l'obtenir |
@@ -47,6 +52,8 @@ Les clés restent sur le serveur et le worker. Seules l'adresse et la clé publi
 2. **Site et worker** : une seule image Docker. Le site utilise la commande par défaut, le worker `npm run worker`. Le worker a besoin d'environ 2 CPU et 2 Go de mémoire, davantage pour la 4K. Vous pouvez en lancer plusieurs.
 3. **Stripe** : créez un webhook vers `https://votre-domaine/api/stripe/webhook` avec les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` et `invoice.paid`. Activez Stripe Tax puis `STRIPE_TAX=1`, sinon la TVA n'est pas ajoutée aux prix HT.
 4. Laissez `REALVIA_SANDBOX=0`.
+
+Les clips importés vont jusqu'à 150 Mo : vérifiez la taille maximale d'envoi de votre offre Supabase, plus basse sur l'offre gratuite.
 
 ## Vérifier
 

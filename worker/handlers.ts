@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { language } from "../src/core/catalog";
 import { admin, done, getMedia, ok, putMedia } from "../src/core/db";
 import { estimateWords } from "../src/core/media/captions";
+import { ClipError, declaresAi, normaliseClip } from "../src/core/media/clips";
 import { compose, type Segment } from "../src/core/media/compose";
 import { ffmpeg, probe, speechSpan, withTemp } from "../src/core/media/ffmpeg";
 import { advance, loadProject, setProject, setScene } from "../src/core/pipeline";
@@ -36,7 +37,7 @@ async function productAnalyze(job: Job) {
     const video = await getMedia(p.video_path);
     const frames = await withTemp(async (dir) => {
       await writeFile(`${dir}/v`, video);
-      const info = await probe(`${dir}/v`).catch(() => null);
+      const info = await probe(`${dir}/v`, true).catch(() => null);
       if (!info?.hasVideo) throw new ProviderError("La vidéo du produit est illisible.", false);
       const out: string[] = [];
       for (const [i, at] of [0.2, 0.5, 0.8].entries()) {
@@ -125,6 +126,8 @@ async function waitForClip(task: VideoTask): Promise<Buffer> {
 }
 
 async function sceneAnimate(job: Job) {
+  const own = await loadProject(job.project_id!), mine = own.scenes.find((s) => s.id === job.scene_id);
+  if (mine?.source_path) return sceneImport(job, own.project, mine);
   const { project, scene, character } = await sceneContext(job);
   const ctx = ctxOf(job), { brief, engine } = project;
   if (!scene.keyframe_path) throw new ProviderError("Générez d'abord l'image de cette scène.", false);
@@ -179,6 +182,36 @@ async function sceneAnimate(job: Job) {
   await advance(project.id);
 }
 
+/** Clip fourni par l'utilisateur : converti une fois, puis seuls les sous-titres sont recalculés. */
+async function sceneImport(job: Job, project: Project, scene: Scene) {
+  const base = `${project.workspace_id}/projects/${project.id}/${scene.id}`;
+  const clip_path = `${base}-source-${scene.source_path!.split("/").pop()!.replace(/\.\w+$/, "")}.mp4`;
+  const fresh = scene.clip_path !== clip_path;
+  const meta = await withTemp(async (dir) => {
+    const file = `${dir}/c.mp4`;
+    if (fresh) {
+      const bytes = await getMedia(scene.source_path!);
+      await writeFile(`${dir}/in`, bytes);
+      try { await normaliseClip(`${dir}/in`, file, project.brief.format, project.brief.resolution); }
+      catch (e) { throw e instanceof ClipError ? new ProviderError(e.message, false) : new ProviderError("Ce clip n'a pas pu être converti. Essayez un autre format, par exemple MP4.", false, e instanceof Error ? e.message : ""); }
+      if (declaresAi(bytes, (await probe(`${dir}/in`, true)).tags)) await setProject(project.id, { ai_content: true });
+      await putMedia(clip_path, await readFile(file), "video/mp4");
+    } else await writeFile(file, await getMedia(clip_path));
+    const p = await probe(file);
+    let keyframe_path = scene.keyframe_path;
+    if (fresh) {
+      await ffmpeg(["-ss", String(Math.min(0.5, p.duration / 3)), "-i", file, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "3", `${dir}/k.jpg`], 60_000);
+      keyframe_path = await putMedia(`${base}-image-${job.id}.jpg`, await readFile(`${dir}/k.jpg`), "image/jpeg");
+    }
+    const span = scene.kind === "talking" && p.hasAudio ? await speechSpan(file, p.duration) : { start: 0.1, end: p.duration - 0.1 };
+    return { keyframe_path, clip_duration: p.duration, words: scene.line ? estimateWords(scene.line, span.start, span.end) : [] };
+  });
+  await setScene(scene.id, { ...meta, clip_path, audio_path: null, ...(fresh ? { trim_start: 0, trim_end: 0 } : {}), status: "ready", error: null });
+  // L'original, souvent lourd et parfois géolocalisé, n'est plus utile.
+  if (fresh) await admin().storage.from("media").remove([scene.source_path!]);
+  await advance(project.id);
+}
+
 async function projectRender(job: Job) {
   const { project, scenes } = await loadProject(job.target_id);
   const ws = ok(await admin().from("workspaces").select("*").eq("id", project.workspace_id).single()) as Workspace;
@@ -190,7 +223,7 @@ async function projectRender(job: Job) {
     const segments: Segment[] = await Promise.all(scenes.map(async (s, i) => {
       await writeFile(`${dir}/c${i}.mp4`, await getMedia(s.clip_path!));
       if (s.audio_path) await writeFile(`${dir}/v${i}.wav`, await getMedia(s.audio_path));
-      return { clip: `${dir}/c${i}.mp4`, voice: s.audio_path ? `${dir}/v${i}.wav` : null, words: s.words ?? [], trimStart: Number(s.trim_start), trimEnd: Number(s.trim_end) };
+      return { clip: `${dir}/c${i}.mp4`, voice: s.audio_path ? `${dir}/v${i}.wav` : null, words: s.words ?? [], trimStart: Number(s.trim_start), trimEnd: Number(s.trim_end), own: !!s.source_path, mute: !!s.source_path && s.kind === "broll" };
     }));
     let logo: string | null = null, music: string | null = null;
     if (project.settings.logo && brand?.logo_path) {
@@ -200,10 +233,10 @@ async function projectRender(job: Job) {
     if (project.settings.musicPath) {
       music = `${dir}/music`;
       await writeFile(music, await getMedia(project.settings.musicPath));
-      if (!(await probe(music).catch(() => null))?.hasAudio) throw new ProviderError("Le fichier de musique est illisible.", false);
+      if (!(await probe(music, true).catch(() => null))?.hasAudio) throw new ProviderError("Le fichier de musique est illisible.", false);
     }
     const watermark = project.engine !== "sandbox" && planOf(ws.plan).watermark && !ok(await admin().rpc("is_unlimited", { p_workspace: ws.id }));
-    const out = await compose({ dir, segments, format: project.brief.format, resolution: project.brief.resolution, settings: project.settings, language: project.brief.language, logo, music, watermark });
+    const out = await compose({ dir, segments, format: project.brief.format, resolution: project.brief.resolution, settings: project.settings, language: project.brief.language, logo, music, watermark, disclose: project.engine !== "clips" || project.ai_content });
     const base = `${project.workspace_id}/projects/${project.id}/rendu-${job.id}`;
     const [output_path, poster_path] = await Promise.all([putMedia(`${base}.mp4`, await readFile(out.file), "video/mp4"), putMedia(`${base}.jpg`, await readFile(out.poster), "image/jpeg")]);
     await setProject(project.id, { output_path, poster_path, output_duration: out.duration, status: "ready", error: null });

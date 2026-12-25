@@ -20,7 +20,7 @@ export const USD_PER_CREDIT = 0.02;
 const RETRY_BUFFER = 1.15;
 export const toCredits = (usd: number) => Math.max(1, Math.ceil((usd * RETRY_BUFFER) / USD_PER_CREDIT));
 
-export type Engine = "studio" | "natif" | "sandbox";
+export type Engine = "studio" | "natif" | "sandbox" | "clips";
 
 /** Débit de parole moyen : ~15 caractères par seconde, pauses comprises. */
 export const speechSeconds = (text: string) => text.trim().length / 15;
@@ -36,7 +36,7 @@ export function sceneSeconds(s: SceneCostInput): number {
 export const keyframeUsd = (res: Resolution) => RATES.image[res === "4k" ? "2K" : "1K"] + 0.005;
 
 export function animateUsd(s: SceneCostInput, res: Resolution, engine: Engine): number {
-  if (engine === "sandbox") return 0;
+  if (engine === "sandbox" || engine === "clips") return 0;
   const sec = sceneSeconds(s);
   if (engine === "natif") return sec * RATES.omni.perSecond[res];
   const voice = (s.line.length / 1000) * RATES.elevenlabs.per1kChars;
@@ -45,7 +45,7 @@ export function animateUsd(s: SceneCostInput, res: Resolution, engine: Engine): 
 
 export const keyframeCredits = (res: Resolution) => toCredits(keyframeUsd(res));
 export const animateCredits = (s: SceneCostInput, res: Resolution, engine: Engine) =>
-  engine === "sandbox" ? 1 : toCredits(animateUsd(s, res, engine));
+  engine === "clips" ? 0 : engine === "sandbox" ? 1 : toCredits(animateUsd(s, res, engine));
 
 export function projectCredits(scenes: SceneCostInput[], res: Resolution, engine: Engine) {
   const storyboard = scenes.length * (engine === "sandbox" ? 1 : keyframeCredits(res));

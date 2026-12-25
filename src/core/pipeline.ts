@@ -18,12 +18,12 @@ export const LAUNCH_ERRORS = {
 } as const;
 
 export const keyframeJob = (p: Project, s: Scene): NewJob => ({ type: "scene_keyframe", target_id: s.id, scene_id: s.id, project_id: p.id, credits: p.engine === "sandbox" ? 1 : keyframeCredits(p.brief.resolution) });
-export const animateJob = (p: Project, s: Scene): NewJob => ({ type: "scene_animate", target_id: s.id, scene_id: s.id, project_id: p.id, credits: animateCredits(s, p.brief.resolution, p.engine) });
+export const animateJob = (p: Project, s: Scene): NewJob => ({ type: "scene_animate", target_id: s.id, scene_id: s.id, project_id: p.id, credits: s.source_path ? 0 : animateCredits(s, p.brief.resolution, p.engine) });
 
 /** Débite, met en file et marque les scènes, dans une seule transaction. Renvoie un message d'erreur, ou null si tout est parti. */
 export async function launch(p: Project, scenes: Scene[], step: "keyframe" | "animate"): Promise<string | null> {
   if (!scenes.length) return null;
-  const r = await enqueue(p.workspace_id, `${step === "keyframe" ? "Images" : "Animation"} · ${p.title}`, scenes.map((s) => (step === "keyframe" ? keyframeJob : animateJob)(p, s)));
+  const r = await enqueue(p.workspace_id, `${step === "keyframe" ? "Images" : scenes.every((s) => s.source_path) ? "Clips" : "Animation"} · ${p.title}`, scenes.map((s) => (step === "keyframe" ? keyframeJob : animateJob)(p, s)));
   return r === "ok" ? null : LAUNCH_ERRORS[r];
 }
 

@@ -23,8 +23,8 @@ export default async function Page() {
   return (
     <>
       <AutoRefresh active={projects.some((p) => isWorking(p.status))} />
-      <PageHead title={s.fullName ? `Bonjour ${s.fullName.split(" ")[0]}` : "Tableau de bord"}><ButtonLink kind="primary" href="/app/creer">Créer une vidéo</ButtonLink></PageHead>
-      {!caps.ready && <Notice tone="warn" className="mb-7">Aucun moteur IA n&apos;est branché : la génération est indisponible. {s.isAdmin ? <Link className="underline" href="/app/parametres">Voir les clés à ajouter</Link> : "L'administrateur doit ajouter une clé."}</Notice>}
+      <PageHead title={s.fullName ? `Bonjour ${s.fullName.split(" ")[0]}` : "Tableau de bord"}><ButtonLink href="/app/clips">Monter mes clips</ButtonLink><ButtonLink kind="primary" href="/app/creer">Créer une vidéo</ButtonLink></PageHead>
+      {!caps.ready && <Notice tone="warn" className="mb-7">Aucun moteur IA n&apos;est branché : la génération est indisponible, mais vous pouvez déjà <Link className="underline" href="/app/clips">monter vos propres clips</Link>. {s.isAdmin ? <Link className="underline" href="/app/parametres">Voir les clés à ajouter</Link> : "L'administrateur doit ajouter une clé."}</Notice>}
       {caps.sandbox && <Notice tone="warn" className="mb-7">Le bac à sable est actif sur cette installation : les médias qu&apos;il produit sont factices.</Notice>}
       {steps.some((x) => !x.done) && (
         <ol className="mb-10 grid gap-3 md:grid-cols-3">{steps.map((x, i) => (

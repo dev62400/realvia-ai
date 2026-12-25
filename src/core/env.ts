@@ -7,6 +7,8 @@ export const env = {
   get supabaseSecret() { return must("SUPABASE_SECRET_KEY"); },
   get appUrl() { return v("APP_URL") ?? "http://localhost:3000"; },
   get google() { return v("GEMINI_API_KEY"); },
+  /** Clé Google gratuite : textes seulement. Images, voix et vidéos, payantes, ne sont jamais appelées. */
+  get googleMedia() { return v("GEMINI_TEXT_ONLY") === "1" ? undefined : v("GEMINI_API_KEY"); },
   get fal() { return v("FAL_KEY"); },
   get elevenlabs() { return v("ELEVENLABS_API_KEY"); },
   get stripe() { return v("STRIPE_SECRET_KEY"); },

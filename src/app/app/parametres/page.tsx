@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Paramètres" };
 export default async function Page() {
   const s = await requireSession(), c = capabilities();
   const rows: [string, string, boolean, string][] = [
-    ["Google Gemini", "GEMINI_API_KEY", c.google, "Scripts, analyse du produit, images, voix et vidéo. Suffit pour produire une vraie publicité en mode Tout-en-un. Facturation à activer."],
+    ["Google Gemini", "GEMINI_API_KEY", c.google, "Scripts, analyse du produit, images, voix et vidéo. Suffit pour produire une vraie publicité en mode Tout-en-un. Facturation à activer." + (c.textOnly ? " Mode gratuit actif : seuls les textes sont utilisés." : "")],
     ["fal.ai", "FAL_KEY", c.fal, "Débloque le mode Voix verrouillée (OmniHuman) et les plans produit Kling. Crédit prépayé."],
     ["ElevenLabs", "ELEVENLABS_API_KEY", c.elevenlabs, "Voix plus expressives et sous-titres calés au mot près. Offre payante requise pour l'usage commercial."],
     ["Stripe", "STRIPE_SECRET_KEY et STRIPE_WEBHOOK_SECRET", !!env.stripe && !!env.stripeWebhook, "Abonnements et achats de crédits."],

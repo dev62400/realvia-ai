@@ -56,7 +56,7 @@ export async function translateLines(ctx: Ctx, target: string, lines: string[], 
   if (!env.google) throw new ProviderError("La traduction nécessite une clé Google Gemini.", false);
   const r = await ask(ctx, "traduction", z.object({ lines: z.array(z.string()), offer: z.string() }), { system: P.translateSystem(target), json: P.translateJsonSchema, prompt: JSON.stringify({ lines, offer }) });
   if (r.lines.length !== lines.length) throw new ProviderError("La traduction est incomplète. Réessayez.", true);
-  return { lines: r.lines.map((l) => l.slice(0, 220)), offer: r.offer.slice(0, 40) };
+  return { lines: r.lines.map((l, i) => l.slice(0, Math.max(220, lines[i]!.length * 2))), offer: r.offer.slice(0, 40) };
 }
 
 /** Les moteurs visuels suivent mieux l'anglais (OmniHuman n'accepte pas le français). */

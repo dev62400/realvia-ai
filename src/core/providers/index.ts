@@ -11,25 +11,25 @@ export type VoiceOption = { provider: "elevenlabs" | "google" | "sandbox"; id: s
 
 /** Ce que la configuration actuelle permet réellement de faire. L'interface n'affiche rien d'autre. */
 export function capabilities() {
-  const g = !!env.google, f = !!env.fal, e = !!env.elevenlabs, s = env.sandbox;
+  const g = !!env.google, m = !!env.googleMedia, f = !!env.fal, e = !!env.elevenlabs, s = env.sandbox;
   const engines: Engine[] = [];
-  if (g && f) engines.push("studio");
-  if (g) engines.push("natif");
+  if (m && f) engines.push("studio");
+  if (m) engines.push("natif");
   if (s) engines.push("sandbox");
-  return { google: g, fal: f, elevenlabs: e, sandbox: s, text: g, image: g || f || s, voice: e || g || s, engines, ready: engines.length > 0 };
+  return { google: g, fal: f, elevenlabs: e, sandbox: s, text: g, textOnly: g && !m, image: m || f || s, voice: e || m || s, engines, ready: engines.length > 0 };
 }
 export type Capabilities = ReturnType<typeof capabilities>;
 
 export function image(r: ImageRequest & { label?: string }, engine?: Engine) {
-  if (engine === "sandbox" || (!env.google && !env.fal && env.sandbox)) return sandbox.generateImage(r);
-  if (env.google) return google.generateImage(r);
+  if (engine === "sandbox" || (!env.googleMedia && !env.fal && env.sandbox)) return sandbox.generateImage(r);
+  if (env.googleMedia) return google.generateImage(r);
   if (env.fal) return fal.generateImage(r);
   throw new ProviderError("Aucun moteur d'image n'est configuré.", false);
 }
 
 export function speak(provider: string, r: SpeechRequest) {
   if (provider === "elevenlabs" && env.elevenlabs) return eleven.speak(r);
-  if (provider === "google" && env.google) return google.speak(r);
+  if (provider === "google" && env.googleMedia) return google.speak(r);
   if (provider === "sandbox" && env.sandbox) return sandbox.speak(r);
   throw new ProviderError("Le fournisseur de cette voix n'est plus configuré. Choisissez une autre voix.", false);
 }
@@ -50,7 +50,7 @@ export async function listVoices(): Promise<VoiceOption[]> {
   if (cache && Date.now() - cache.at < 600_000) return cache.voices;
   const voices: VoiceOption[] = [];
   if (env.elevenlabs) voices.push(...(await eleven.listVoices().catch((e) => { console.error("Voix ElevenLabs indisponibles :", e.message); return []; })));
-  if (env.google) voices.push(...google.VOICES);
+  if (env.googleMedia) voices.push(...google.VOICES);
   if (env.sandbox) voices.push(...sandbox.VOICES);
   cache = { at: Date.now(), voices };
   return voices;

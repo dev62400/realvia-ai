@@ -1,5 +1,5 @@
 "use client";
-import { CreditCard, Cube, FilmSlate, FolderOpen, GearSix, House, List, PaintBrush, Plus, ShieldCheck, TextAlignLeft, UsersThree, X, type Icon } from "@phosphor-icons/react";
+import { CreditCard, Cube, FilmSlate, FolderOpen, GearSix, House, List, PaintBrush, Plus, ShieldCheck, TextAlignLeft, UsersThree, VideoCamera, X, type Icon } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -7,7 +7,7 @@ import { signOut } from "@/server/actions/auth";
 import { cx, int, Logo } from "./ui";
 
 const ITEMS: [string, string, Icon][] = [
-  ["/app", "Tableau de bord", House], ["/app/creer", "Créer une vidéo", Plus], ["/app/personnages", "Mes personnages", UsersThree], ["/app/produits", "Mes produits", Cube], ["/app/scripts", "Générateur de scripts", TextAlignLeft],
+  ["/app", "Tableau de bord", House], ["/app/creer", "Créer une vidéo", Plus], ["/app/clips", "Monter mes clips", VideoCamera], ["/app/personnages", "Mes personnages", UsersThree], ["/app/produits", "Mes produits", Cube], ["/app/scripts", "Générateur de scripts", TextAlignLeft],
   ["/app/projets", "Mes projets", FilmSlate], ["/app/bibliotheque", "Bibliothèque", FolderOpen], ["/app/marque", "Identité de marque", PaintBrush], ["/app/abonnement", "Abonnement", CreditCard], ["/app/parametres", "Paramètres", GearSix],
 ];
 

@@ -46,12 +46,12 @@ describe("sous-titres", () => {
     expect(Math.max(...g.map((x) => x.length))).toBeLessThanOrEqual(4);
   });
   it("empêche le texte de l'utilisateur d'ouvrir une balise ASS", () => {
-    const ass = buildAss({ w: 1080, h: 1920, words: [{ t: "{\\fs900}Salut", s: 0, e: 1 }], duration: 3, lastSceneStart: 1, settings, language: "fr", watermark: false });
+    const ass = buildAss({ w: 1080, h: 1920, words: [{ t: "{\\fs900}Salut", s: 0, e: 1 }], duration: 3, lastSceneStart: 1, settings, language: "fr", watermark: false, disclose: true });
     expect(ass).not.toContain("\\fs900");
     expect(ass).not.toContain("\\pos(0,0)");
   });
   it.each([["fr", "Vidéo générée par IA"], ["de", "KI-generiertes Video"]])("incruste la mention IA (%s) même sans sous-titres", (language, text) =>
-    expect(buildAss({ w: 1080, h: 1920, words: [], duration: 3, lastSceneStart: 0, settings: { ...settings, captions: "aucun" }, language, watermark: false })).toContain(text));
+    expect(buildAss({ w: 1080, h: 1920, words: [], duration: 3, lastSceneStart: 0, settings: { ...settings, captions: "aucun" }, language, watermark: false, disclose: true })).toContain(text));
   it("calcule des dimensions paires", () => { for (const f of ["9:16", "4:5", "1:1", "16:9"] as const) for (const r of ["720p", "1080p", "4k"] as const) { const { w, h } = frameSize(f, r); expect([w % 2, h % 2]).toEqual([0, 0]); } });
 });
 
@@ -61,4 +61,17 @@ describe("import de fiches produit", () => {
   it.each(["http://shop.com", "https://localhost/x", "https://127.0.0.1/", "https://[::1]/", "https://a:b@shop.com", "https://shop.com:8443", "https://db.internal/", "file:///etc/passwd"])("refuse l'adresse %s", (u) => expect(() => assertPublicUrl(u)).toThrow());
   it("nettoie la description", () => expect(stripHtml("<style>x{}</style><p>Coton &amp; lin</p><ul><li>Lavable</li></ul>")).toBe("Coton & lin\nLavable"));
   it("formate les prix", () => { expect(formatPrice("29.90", "EUR")).toBe("29,90 €"); expect(formatPrice("30.00", null)).toBe("30 €"); });
+});
+
+describe("clé Google gratuite", () => {
+  it("n'ouvre que les textes, jamais un moteur payant", async () => {
+    const { capabilities, image, listVoices } = await import("@/core/providers");
+    const keep = { ...process.env };
+    Object.assign(process.env, { GEMINI_TEXT_ONLY: "1", FAL_KEY: "", ELEVENLABS_API_KEY: "" });
+    try {
+      expect(capabilities()).toMatchObject({ text: true, textOnly: true, image: false, voice: false, engines: [], ready: false });
+      expect(() => image({ prompt: "x", refs: [], aspect: "9:16", size: "1K" })).toThrow();
+      expect((await listVoices()).filter((v) => v.provider === "google")).toHaveLength(0);
+    } finally { delete process.env.GEMINI_TEXT_ONLY; Object.assign(process.env, keep); }
+  });
 });

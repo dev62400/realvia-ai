@@ -21,11 +21,15 @@ function run(bin: string, args: string[], timeoutMs: number): Promise<{ out: str
 
 export const ffmpeg = (args: string[], timeoutMs = 900_000) => run("ffmpeg", ["-hide_banner", "-nostdin", "-y", ...args], timeoutMs);
 
-export async function probe(file: string): Promise<{ duration: number; width: number; height: number; hasAudio: boolean; hasVideo: boolean }> {
-  const { out } = await run("ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], 30_000);
-  const j = JSON.parse(out) as { format?: { duration?: string }; streams?: { codec_type: string; width?: number; height?: number }[] };
+type Probe = { duration: number; width: number; height: number; hasAudio: boolean; hasVideo: boolean; transfer: string; tags: Record<string, string> };
+/** Formats admis pour un fichier importé. Une liste de lecture déguisée en MP4 pourrait sinon faire lire d'autres fichiers à ffmpeg. */
+const SAFE = "mov,mp4,m4a,matroska,webm,mp3,wav,ogg";
+
+export async function probe(file: string, untrusted = false): Promise<Probe> {
+  const { out } = await run("ffprobe", [...(untrusted ? ["-protocol_whitelist", "file", "-format_whitelist", SAFE] : []), "-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], 30_000);
+  const j = JSON.parse(out) as { format?: { duration?: string; tags?: Record<string, string> }; streams?: { codec_type: string; width?: number; height?: number; color_transfer?: string }[] };
   const v = j.streams?.find((s) => s.codec_type === "video");
-  return { duration: Number(j.format?.duration ?? 0), width: v?.width ?? 0, height: v?.height ?? 0, hasVideo: !!v, hasAudio: !!j.streams?.some((s) => s.codec_type === "audio") };
+  return { duration: Number(j.format?.duration ?? 0), width: v?.width ?? 0, height: v?.height ?? 0, hasVideo: !!v, hasAudio: !!j.streams?.some((s) => s.codec_type === "audio"), transfer: v?.color_transfer ?? "", tags: j.format?.tags ?? {} };
 }
 
 /** Début et fin de la parole, pour caler les sous-titres quand le moteur ne fournit pas de minutage. */

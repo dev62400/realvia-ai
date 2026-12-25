@@ -18,5 +18,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     admin().from("scenes").select("*").eq("project_id", id).order("position").then((r) => (r.data ?? []) as Scene[]), listVoices(),
     admin().from("brand_kits").select("logo_path").eq("workspace_id", s.workspace.id).maybeSingle(),
   ]);
-  return <><PageHead title={project.title} text={`${labelOf(STYLES, project.brief.style)} · ${labelOf(LANGUAGES, project.brief.language)}`} /><Editor project={{ ...project, settings: settingsSchema.parse(project.settings) }} scenes={scenes} voices={voices} hasLogo={!!brand.data?.logo_path} canTranslate={capabilities().text} /></>;
+  return <><PageHead title={project.title} text={`${project.engine === "clips" ? "Mes clips" : labelOf(STYLES, project.brief.style)} · ${labelOf(LANGUAGES, project.brief.language)}`} /><Editor project={{ ...project, settings: settingsSchema.parse(project.settings) }} scenes={scenes} voices={voices} hasLogo={!!brand.data?.logo_path} canTranslate={capabilities().text} /></>;
 }

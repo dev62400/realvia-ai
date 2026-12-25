@@ -23,6 +23,7 @@ const STEPS = ["Produit", "Personnage", "Décor", "Script", "Voix", "Génératio
 const ENGINES: Record<Engine, { label: string; text: string }> = {
   studio: { label: "Voix verrouillée", text: "La voix du personnage est générée à part, puis le visage est animé dessus. Même voix dans toutes vos vidéos." },
   natif: { label: "Tout-en-un", text: "Le moteur vidéo produit l'image et la voix ensemble. Plus économique, mais le timbre peut varier d'une scène à l'autre." },
+  clips: { label: "Mes clips", text: "Vos propres vidéos, montées sans moteur IA." },
   sandbox: { label: "Bac à sable", text: "Médias factices pour tester le parcours. Aucun moteur IA n'est appelé." },
 };
 type State = {

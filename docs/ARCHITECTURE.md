@@ -27,6 +27,12 @@ Navigateur ──► Site Next.js ──► Postgres (Supabase) ◄── Worker
    - *Tout-en-un* : Google Omni produit image et voix ensemble. Une seule clé, moins cher, mais le timbre peut varier entre scènes.
 6. **Montage** FFmpeg : coupes, sous-titres animés, prix, logo, musique qui baisse sous la voix, niveau sonore normalisé, mention IA. Refaire un montage est gratuit.
 
+### Clips importés
+
+Le moteur `clips`, ou une scène dont `source_path` est rempli, n'appelle aucun fournisseur et coûte 0 crédit. Le worker convertit le clip (orientation, HDR vers SDR, 30 images/s, métadonnées de position supprimées), efface l'original, cale les sous-titres saisis sur la parole détectée, puis lance le montage habituel. Les formats lisibles par ffmpeg sont limités à une liste, pour bloquer les listes de lecture déguisées en vidéo.
+
+La mention IA n'est retirée que si l'utilisateur déclare des images réelles et que le fichier ne se déclare pas lui-même généré par IA. La déclaration de droits est horodatée dans `scenes.source_attested_at`. Seul le texte des sous-titres est contrôlé, pas le son du clip.
+
 ## Moteurs étudiés
 
 Les pages de tarifs de plusieurs fournisseurs étaient inaccessibles pendant l'étude. Ces prix viennent surtout de sources secondaires et sont à confirmer sur votre première facture.
