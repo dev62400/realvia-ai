@@ -1,5 +1,6 @@
 // Clips importés : montage complet sans aucun appel fournisseur ni crédit.
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,9 +28,9 @@ async function drain() {
     for (const j of jobs) { await admin().from("jobs").update({ status: "running", attempts: j.attempts + 1 }).eq("id", j.id); await run({ ...j, attempts: j.attempts + 1 }); }
   }
 }
-async function clips(files: { bytes: Buffer; ext?: string; line?: string; kind?: string }[], settings = {}) {
+async function clips(files: { bytes: Buffer; ext?: string; line?: string; kind?: string }[], settings = {}, voice = { provider: "sandbox", id: "clips", name: "x" }) {
   const p = ok(await admin().from("projects").insert({
-    workspace_id: u.ws, title: "Clips", engine: "clips", ai_content: false, voice: { provider: "sandbox", id: "clips", name: "x" }, settings: settingsSchema.parse({ price: "29 €", ...settings }),
+    workspace_id: u.ws, title: "Clips", engine: "clips", ai_content: false, voice, settings: settingsSchema.parse({ price: "29 €", ...settings }),
     brief: { style: "ugc", tone: "naturel", language: "fr", duration: 15, format: "9:16", resolution: "720p", environment: "clips", environmentPrompt: "" },
   }).select("*").single()) as Project;
   const rows = ok(await admin().from("scenes").insert(await Promise.all(files.map(async (f, i) => ({
@@ -93,6 +94,22 @@ it("transforme les photos d'un produit en scènes animées, plus longues quand l
   await admin().from("scenes").update({ line }).eq("id", scenes[0]!.id);
   await launch(project, [{ ...scenes[0]!, line }], "animate"); await drain();
   expect(Number((await loadProject(project.id)).scenes[0]!.clip_duration)).toBeGreaterThan(5);
+}, 90_000);
+
+it.skipIf(!existsSync("vendor/voix/voice.bin"))("ajoute une voix off gratuite aux photos et aux clips muets, et la signale", async () => {
+  const { project, scenes } = await clips([
+    { bytes: make("p.jpg", ["-f", "lavfi", "-i", "testsrc2=s=800x800", "-frames:v", "1"]), ext: "jpg", kind: "broll", line: "Vous cherchez une idée cadeau à 29,90 € ?" },
+    { bytes: make("court.mp4", src("360x640", 1.5)), kind: "broll", line: "Ce coffret réunit un parfum, un spray de poche et un lait pour le corps." },
+    { bytes: make("parle.mp4", src("360x640", 2)), kind: "talking", line: "Son d'origine." },
+  ], {}, { provider: "libre", id: "f1", name: "Emma" });
+  expect(project).toMatchObject({ status: "ready", error: null, ai_content: false });
+  expect(scenes.map((s) => !!s.audio_path)).toEqual([true, true, false]);
+  expect(scenes[0]!.words!.map((w) => w.t).join(" ")).toContain("29,90 €"); // les sous-titres gardent le texte d'origine
+  const out = await probe(await save(project.output_path!, "voix.mp4"));
+  expect(out.tags).toMatchObject({ ai_voice: "true" }); expect(out.tags.ai_generated).toBeUndefined();
+  // Le clip de 1,5 s est prolongé pour laisser finir la phrase.
+  expect(out.duration).toBeGreaterThan(3 + 3.5 + 2);
+  expect(fake.calls).toHaveLength(0);
 }, 90_000);
 
 it("refuse une liste de lecture déguisée, un clip trop long et un fichier illisible", async () => {

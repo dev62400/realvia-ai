@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHead } from "@/components/ui";
 import { admin } from "@/core/db";
-import { capabilities } from "@/core/providers";
+import { capabilities, listVoices } from "@/core/providers";
 import { env } from "@/core/env";
 import type { BrandKit, Product, Script } from "@/core/types";
 import { list, planFor, requireSession } from "@/server/session";
@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     id ? admin().from("scripts").select("*").eq("workspace_id", ws).eq("id", id).maybeSingle().then((r) => r.data as Script | null) : null,
   ]);
   const scenes = script?.variants[Number(q.variante) || 0]?.scenes ?? [];
-  return <><PageHead title={caps.ready ? "Monter mes clips" : "Créer une vidéo"} text="Partez des photos de votre produit ou de vos propres clips. Realvia ajoute le mouvement, les sous-titres, le prix, le logo et la musique. Gratuit." />
-    <ClipStudio products={products.filter((p) => p.status === "ready").map((p) => ({ id: p.id, name: p.name, images: p.images, claims: p.claims, description: p.description }))} plan={planFor(s)} maxMb={env.maxClipMb} banned={brand?.banned_words ?? []}
+  return <><PageHead title={caps.ready ? "Monter mes clips" : "Créer une vidéo"} text="Partez des photos de votre produit ou de vos propres clips. Realvia ajoute le mouvement, la voix, les sous-titres, le prix, le logo et la musique. Gratuit." />
+    <ClipStudio products={products.filter((p) => p.status === "ready").map((p) => ({ id: p.id, name: p.name, images: p.images, claims: p.claims, description: p.description }))} plan={planFor(s)} maxMb={env.maxClipMb} voices={(await listVoices()).filter((v) => v.provider === "libre")} banned={brand?.banned_words ?? []}
       script={scenes.map((x) => ({ line: x.line, action: x.action }))} initial={{ product: script?.product_id ?? (uuid(q.produit) || (!caps.ready && products.find((p) => p.status === "ready" && p.images.length)?.id) || ""), language: script?.brief.language ?? "fr" }} /></>;
 }

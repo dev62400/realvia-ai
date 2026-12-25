@@ -185,9 +185,17 @@ async function sceneAnimate(job: Job) {
 /** Clip fourni par l'utilisateur : converti une fois, puis seuls les sous-titres sont recalculés. */
 async function sceneImport(job: Job, project: Project, scene: Scene) {
   const base = `${project.workspace_id}/projects/${project.id}/${scene.id}`;
-  const photo = isImage(scene.source_path!), seconds = photoSeconds(scene.line);
+  const photo = isImage(scene.source_path!);
+  // Voix off : sur les photos, et sur les clips dont le son d'origine est coupé.
+  let voiced: Awaited<ReturnType<typeof prepareVoice>> | null = null, audio_path: string | null = null;
+  if (scene.line && scene.kind === "broll" && project.voice.provider === "libre") {
+    const said = await track(ctxOf(job), "voix", () => speak("libre", { text: scene.line, voiceId: project.voice.id, language: language(project.brief.language).bcp47, direction: "" }));
+    voiced = await prepareVoice(said.audio, said.words, scene.line, 0);
+    audio_path = await putMedia(`${base}-voix-${job.id}.wav`, voiced.voice, "audio/wav");
+  }
+  const seconds = voiced ? Math.max(3, Math.ceil((voiced.duration + 0.6) * 10) / 10) : photoSeconds(scene.line);
   // La durée d'une photo dépend de son texte : elle fait partie du nom, pour la refaire quand le texte change.
-  const clip_path = `${base}-source-${scene.source_path!.split("/").pop()!.replace(/\.\w+$/, "")}${photo ? `-${seconds * 10}` : ""}.mp4`;
+  const clip_path = `${base}-source-${scene.source_path!.split("/").pop()!.replace(/\.\w+$/, "")}${photo ? `-${Math.round(seconds * 10)}` : ""}.mp4`;
   const fresh = scene.clip_path !== clip_path;
   const meta = await withTemp(async (dir) => {
     const file = `${dir}/c.mp4`;
@@ -211,9 +219,9 @@ async function sceneImport(job: Job, project: Project, scene: Scene) {
       keyframe_path = await putMedia(`${base}-image-${job.id}.jpg`, await readFile(`${dir}/k.jpg`), "image/jpeg");
     }
     const span = scene.kind === "talking" && p.hasAudio ? await speechSpan(file, p.duration) : { start: 0.1, end: p.duration - 0.1 };
-    return { keyframe_path, clip_duration: p.duration, words: scene.line ? estimateWords(scene.line, span.start, span.end) : [] };
+    return { keyframe_path, clip_duration: p.duration, words: voiced ? voiced.words : scene.line ? estimateWords(scene.line, span.start, span.end) : [] };
   });
-  await setScene(scene.id, { ...meta, clip_path, audio_path: null, ...(fresh ? { trim_start: 0, trim_end: 0 } : {}), status: "ready", error: null });
+  await setScene(scene.id, { ...meta, clip_path, audio_path, ...(fresh ? { trim_start: 0, trim_end: 0 } : {}), status: "ready", error: null });
   // L'original, souvent lourd et parfois géolocalisé, n'est plus utile.
   if (fresh && !photo) await admin().storage.from("media").remove([scene.source_path!]);
   await advance(project.id);
@@ -243,7 +251,7 @@ async function projectRender(job: Job) {
       if (!(await probe(music, true).catch(() => null))?.hasAudio) throw new ProviderError("Le fichier de musique est illisible.", false);
     }
     const watermark = project.engine !== "sandbox" && planOf(ws.plan).watermark && !ok(await admin().rpc("is_unlimited", { p_workspace: ws.id }));
-    const out = await compose({ dir, segments, format: project.brief.format, resolution: project.brief.resolution, settings: project.settings, language: project.brief.language, logo, music, watermark, disclose: project.engine !== "clips" || project.ai_content });
+    const out = await compose({ dir, segments, format: project.brief.format, resolution: project.brief.resolution, settings: project.settings, language: project.brief.language, logo, music, watermark, disclose: project.engine !== "clips" || project.ai_content ? "video" : scenes.some((s) => s.audio_path) ? "voix" : false });
     const base = `${project.workspace_id}/projects/${project.id}/rendu-${job.id}`;
     const [output_path, poster_path] = await Promise.all([putMedia(`${base}.mp4`, await readFile(out.file), "video/mp4"), putMedia(`${base}.jpg`, await readFile(out.poster), "image/jpeg")]);
     await setProject(project.id, { output_path, poster_path, output_duration: out.duration, status: "ready", error: null });

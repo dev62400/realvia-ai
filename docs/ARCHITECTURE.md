@@ -33,6 +33,10 @@ Le moteur `clips`, ou une scène dont `source_path` est rempli, n'appelle aucun 
 
 La mention IA n'est retirée que si l'utilisateur déclare des images réelles et que le fichier ne se déclare pas lui-même généré par IA. La déclaration de droits est horodatée dans `scenes.source_attested_at`. Seul le texte des sous-titres est contrôlé, pas le son du clip.
 
+**Photos.** Une photo devient une scène animée (zoom lent, fond flou) dont la durée suit le texte ou la voix.
+
+**Voix off libre.** Supertonic 3 tourne sur processeur via sherpa-onnx, sans appel externe : environ 0,4 s de calcul par seconde de voix sur un cœur, 400 Mo de mémoire. Sur Vercel, le modèle dépasse la place restante dans `/api/worker` : il est isolé dans `/api/voix`, réservé au serveur. Prix et nombres sont écrits en toutes lettres avant lecture (`src/core/spoken.ts`), les sous-titres gardent le texte d'origine. La vidéo porte alors la mention « Voix générée par IA ».
+
 ## Moteurs étudiés
 
 Les pages de tarifs de plusieurs fournisseurs étaient inaccessibles pendant l'étude. Ces prix viennent surtout de sources secondaires et sont à confirmer sur votre première facture.

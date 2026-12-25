@@ -3,11 +3,14 @@ import { ArrowDown, ArrowUp, Trash } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Chips, Drop, useAct, type Uploaded } from "@/components/client";
+import { VoicePicker } from "@/components/voices";
 import { complete, NO_RIGHTS, RightsForm } from "@/components/clips";
 import { Button, cx, Field, media, Notice } from "@/components/ui";
 import { FORMATS, LANGUAGES, RESOLUTIONS, type Format, type Resolution } from "@/core/catalog";
 import { checkText } from "@/core/compliance";
 import { allowsResolution, type Plan } from "@/core/plans";
+import type { VoiceOption } from "@/core/providers";
+import type { Voice } from "@/core/schemas";
 import { createFromClips, type ClipRights } from "@/server/actions/projects";
 
 type Clip = Uploaded & { line: string; sound: boolean; photo: boolean };
@@ -24,9 +27,10 @@ function fromProduct(p: StudioProduct): Clip[] {
   }));
 }
 
-export function ClipStudio({ products, plan, maxMb, banned, script, initial }: { products: StudioProduct[]; plan: Plan; maxMb: number; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
+export function ClipStudio({ products, plan, maxMb, voices, banned, script, initial }: { products: StudioProduct[]; plan: Plan; maxMb: number; voices: VoiceOption[]; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
   const router = useRouter(), go = useAct();
   const [clips, setClips] = useState<Clip[]>(() => { const p = !script.length && products.find((x) => x.id === initial.product); return p ? fromProduct(p) : []; }), [d, setD] = useState<ClipRights>(NO_RIGHTS);
+  const [voice, setVoice] = useState<Voice | null>(() => { const v = clips.length ? voices[0] : undefined; return v ? { provider: v.provider, id: v.id, name: v.name } : null; });
   const [o, setO] = useState({ title: "", productId: initial.product, language: initial.language, format: "9:16" as Format, resolution: (plan.maxResolution === "720p" ? "720p" : "1080p") as Resolution });
   const edit = (i: number, p: Partial<Clip>) => setClips((cs) => cs.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const move = (i: number, dir: 1 | -1) => setClips((cs) => { const n = [...cs]; [n[i], n[i + dir]] = [n[i + dir]!, n[i]!]; return n; });
@@ -55,6 +59,9 @@ export function ClipStudio({ products, plan, maxMb, banned, script, initial }: {
           </li>))}</ol>}
         {unused.length > 0 && clips.length < 12 && <Button onClick={() => setClips((cs) => [...cs, ...unused].slice(0, 12))}>{unused.length > 1 ? `Ajouter les ${unused.length} photos du produit` : "Ajouter la photo du produit"}</Button>}
         {clips.length < 12 && <Drop kind="media" multiple onDone={add}>{clips.length ? "Ajouter des photos ou des clips" : "Déposez vos photos et vos clips ici, ou touchez pour les choisir"}<span className="mt-1 block text-[13px]">Photos JPG, PNG, WebP · clips MP4, MOV, WebM · 60 secondes et {maxMb} Mo par clip · 6 à la fois</span></Drop>}
+        {clips.length > 0 && voices.length > 0 && <section className="space-y-4 border-t border-line pt-6"><h2 className="text-[17px]">Voix off</h2>
+          <Chips label="Une voix lit le texte de vos photos et des clips dont le son est coupé" value={voice ? "oui" : "non"} options={[{ id: "oui", label: "Avec voix" }, { id: "non", label: "Sans voix" }]} onChange={(x) => setVoice(x === "oui" ? { provider: voices[0]!.provider, id: voices[0]!.id, name: voices[0]!.name } : null)} />
+          {voice && <><VoicePicker voices={voices} value={voice} onChange={setVoice} lang={o.language} /><p className="text-[13.5px] text-mute">Voix de synthèse gratuites. La mention « Voix générée par IA » sera affichée sur la vidéo.</p></>}</section>}
         {clips.length > 0 && <section className="border-t border-line pt-6"><RightsForm value={d} onChange={setD} /></section>}
       </div>
       <div className="space-y-5 lg:sticky lg:top-8 lg:self-start">
@@ -62,10 +69,10 @@ export function ClipStudio({ products, plan, maxMb, banned, script, initial }: {
         <Field label="Produit (facultatif)" hint="Son prix sera affiché à la fin de la vidéo."><select className="field" value={o.productId} onChange={(e) => setO({ ...o, productId: e.target.value })}><option value="">Aucun</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
         <Chips label="Format" value={o.format} options={FORMATS} onChange={(format) => setO({ ...o, format })} />
         <Chips label="Résolution" value={o.resolution} options={RESOLUTIONS.map((r) => ({ id: r, label: r === "4k" ? "4K" : r }))} disabled={(r) => !allowsResolution(plan, r)} onChange={(resolution) => setO({ ...o, resolution })} />
-        <Field label="Langue des sous-titres"><select className="field" value={o.language} onChange={(e) => setO({ ...o, language: e.target.value })}>{LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></Field>
+        <Field label="Langue"><select className="field" value={o.language} onChange={(e) => setO({ ...o, language: e.target.value })}>{LANGUAGES.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></Field>
         {plan.watermark && <p className="text-[13.5px] text-mute">L&apos;offre {plan.name} ajoute un filigrane.</p>}
         {go.error && <Notice tone="bad">{go.error}</Notice>}
-        <Button kind="primary" className="w-full" disabled={!!missing || go.pending} onClick={() => go.run(() => createFromClips({ ...o, clips: clips.map(({ path, line, sound }) => ({ path, line, sound })), declaration: d }), (r) => router.push(`/app/projets/${r.id}`))}>{go.pending ? "Un instant…" : "Monter ma vidéo (gratuit)"}</Button>
+        <Button kind="primary" className="w-full" disabled={!!missing || go.pending} onClick={() => go.run(() => createFromClips({ ...o, voice, clips: clips.map(({ path, line, sound }) => ({ path, line, sound })), declaration: d }), (r) => router.push(`/app/projets/${r.id}`))}>{go.pending ? "Un instant…" : "Monter ma vidéo (gratuit)"}</Button>
         {missing && clips.length > 0 && <p className="text-[13.5px] text-mute">{missing}</p>}
       </div>
     </div>

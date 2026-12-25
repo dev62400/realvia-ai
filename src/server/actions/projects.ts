@@ -4,6 +4,7 @@ import { z } from "zod";
 import { FORMATS, language, LANGUAGES, RESOLUTIONS, STYLES, TONES, ENVIRONMENTS } from "@/core/catalog";
 import { checkText } from "@/core/compliance";
 import { admin, done, moveCredits, ok } from "@/core/db";
+import { isImage } from "@/core/media/files";
 import { LAUNCH_ERRORS, launch, loadProject, render } from "@/core/pipeline";
 import { allowsResolution } from "@/core/plans";
 import { TRANSLATE_CREDITS } from "@/core/pricing";
@@ -193,10 +194,17 @@ export async function renderProject(projectId: string) {
 }
 
 /** Changer de voix impose de réanimer les scènes parlées : l'utilisateur lance l'animation quand il est prêt. */
-export async function changeVoice(projectId: string, input: Voice) {
+export async function changeVoice(projectId: string, input: Voice | null) {
   return act(async (s) => {
-    const { project } = await open(s, projectId, { idle: true });
-    if (project.engine === "clips") throw new UserError("La voix est celle de vos clips.");
+    const { project, scenes } = await open(s, projectId, { idle: true });
+    if (project.engine === "clips") {
+      const voice = await freeVoice(input);
+      done(await admin().from("projects").update({ voice }).eq("id", projectId));
+      const said = scenes.filter((x) => x.kind === "broll" && x.line);
+      const e = said.length ? await launch({ ...project, voice }, said, "animate") : null;
+      if (e) throw new UserError(e);
+      return refresh();
+    }
     if (project.engine === "natif") throw new UserError("En mode Tout-en-un, la voix est produite par le moteur vidéo.");
     const v = voiceSchema.parse(input);
     if (!(await listVoices()).some((x) => x.provider === v.provider && x.id === v.id)) throw new UserError("Cette voix n'est pas disponible.");
@@ -262,16 +270,25 @@ const sourceOf = (s: Session, path: string) => {
   return path;
 };
 const clipRow = (s: Session, project: string, position: number, c: ClipInput) => ({
-  project_id: project, workspace_id: s.workspace.id, position, kind: c.sound ? "talking" : "broll", line: c.line, action: "", shot: "", target_seconds: 5,
+  project_id: project, workspace_id: s.workspace.id, position, kind: c.sound && !isImage(c.path) ? "talking" : "broll", line: c.line, action: "", shot: "", target_seconds: 5,
   source_path: sourceOf(s, c.path), source_attested_at: new Date().toISOString(),
 });
 
-export async function createFromClips(input: { title: string; productId: string; language: string; format: string; resolution: string; clips: ClipInput[]; declaration: ClipRights }) {
+const NO_VOICE: Voice = { provider: "sandbox", id: "clips", name: "Sans voix off" };
+async function freeVoice(v: Voice | null): Promise<Voice> {
+  if (!v) return NO_VOICE;
+  const known = (await listVoices()).find((x) => x.provider === "libre" && x.provider === v.provider && x.id === v.id);
+  if (!known) throw new UserError("Cette voix n'est pas disponible. Choisissez-en une autre.");
+  return { provider: known.provider, id: known.id, name: known.name };
+}
+
+export async function createFromClips(input: { title: string; productId: string; language: string; format: string; resolution: string; voice: Voice | null; clips: ClipInput[]; declaration: ClipRights }) {
   return act(async (s) => {
     const ai = declared(input.declaration), plan = planFor(s);
     const clips = z.array(clipSchema).min(1, "Ajoutez au moins un clip.").max(12, "Douze clips au maximum.").parse(input.clips);
     if (new Set(clips.map((c) => c.path)).size !== clips.length) throw new UserError("Le même clip est ajouté deux fois.");
     if (!LANGUAGES.some((l) => l.id === input.language) || !FORMATS.some((f) => f.id === input.format) || !RESOLUTIONS.some((r) => r === input.resolution)) throw new UserError("Réglage inconnu.");
+    const voice = await freeVoice(input.voice);
     const brief = briefSchema.parse({ style: "ugc", tone: "naturel", language: input.language, duration: 15, format: input.format, resolution: input.resolution, environment: "clips" });
     if (!allowsResolution(plan, brief.resolution)) throw new UserError(`La résolution ${brief.resolution} n'est pas disponible sur votre compte.`);
     const product = input.productId ? await own<Product>("products", input.productId, s.workspace.id) : null;
@@ -281,7 +298,7 @@ export async function createFromClips(input: { title: string; productId: string;
     const settings = settingsSchema.parse({ accent: brand?.primary_color, price: product ? formatPrice(product.price, product.currency, locale) : "", comparePrice: product ? formatPrice(product.compare_at_price, product.currency, locale) : "" });
     const project = ok(await admin().from("projects").insert({
       workspace_id: s.workspace.id, title: z.string().trim().max(160).parse(input.title) || product?.name || "Ma vidéo", product_id: product?.id ?? null, brief, settings,
-      voice: { provider: "sandbox", id: "clips", name: "Voix de vos clips" }, engine: "clips", ai_content: ai,
+      voice, engine: "clips", ai_content: ai,
     }).select("*").single()) as Project;
     let error: string | null;
     try {

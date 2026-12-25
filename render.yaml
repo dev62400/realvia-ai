@@ -25,6 +25,9 @@ services:
         value: "1"
       - key: MAX_CLIP_MB
         value: "50"
+      # Les voix libres demandent environ 400 Mo de mémoire à elles seules.
+      - key: FREE_VOICES
+        value: "0"
       - key: MAX_RESOLUTION
         value: 720p
       - key: NODE_OPTIONS

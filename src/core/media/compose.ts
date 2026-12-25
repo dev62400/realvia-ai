@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { frameSize, type Format, type Resolution } from "../catalog";
 import type { Settings, Word } from "../schemas";
-import { buildAss } from "./captions";
+import { buildAss, type Disclosure } from "./captions";
 import { ffmpeg, FONTS, hurry, probe } from "./ffmpeg";
 
 export type Segment = { clip: string; voice: string | null; words: Word[]; trimStart: number; trimEnd: number; mute?: boolean; own?: boolean };
@@ -15,7 +15,7 @@ export function segmentLength(clip: number, voice: number | null, trimStart: num
 
 export async function compose(o: {
   dir: string; segments: Segment[]; format: Format; resolution: Resolution; settings: Settings; language: string;
-  logo: string | null; music: string | null; watermark: boolean; disclose: boolean;
+  logo: string | null; music: string | null; watermark: boolean; disclose: Disclosure;
 }): Promise<{ file: string; poster: string; duration: number }> {
   const { w, h } = frameSize(o.format, o.resolution);
   const parts: { file: string; duration: number }[] = [];
@@ -26,9 +26,12 @@ export async function compose(o: {
     const clip = await probe(s.clip);
     const voice = s.voice ? (await probe(s.voice)).duration : null;
     // Durée arrondie à l'image : sans cela, son et image dérivent d'une scène à l'autre.
-    const len = Math.round(segmentLength(clip.duration, voice, s.trimStart, s.trimEnd) * FPS) / FPS;
+    // Voix off sur une image réelle : on garde toute l'image, et on la prolonge si la voix est plus longue.
+    const over = !!s.own && voice !== null, lead = over ? 0 : s.trimStart;
+    const natural = over ? Math.max(0.5, clip.duration - s.trimStart - s.trimEnd, voice! + 0.35) : segmentLength(clip.duration, voice, s.trimStart, s.trimEnd);
+    const len = Math.round(natural * FPS) / FPS, hold = over ? Math.max(2, Math.ceil(len - (clip.duration - s.trimStart)) + 1) : 2;
     const args = ["-ss", String(s.trimStart), "-i", s.clip];
-    if (s.voice) args.push("-ss", String(s.trimStart), "-i", s.voice);
+    if (s.voice) args.push("-ss", String(lead), "-i", s.voice);
     else if (!clip.hasAudio || s.mute) args.push("-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo");
     const audio = s.voice || !clip.hasAudio || s.mute ? "1:a" : "0:a";
     const file = `${o.dir}/seg${n}.mkv`;
@@ -37,12 +40,12 @@ export async function compose(o: {
       ? `[0:v]split[fond][net];[fond]${cover},scale=${w >> 3 << 1}:-2,boxblur=12:2,eq=brightness=-0.12,scale=${w}:${h}[flou];[net]scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=lanczos[entier];[flou][entier]overlay=(W-w)/2:(H-h)/2`
       : `[0:v]${cover}`;
     await ffmpeg([...args, "-filter_complex",
-      `${frame},setsar=1,fps=${FPS},tpad=stop_mode=clone:stop_duration=2,format=yuv420p[v];` +
+      `${frame},setsar=1,fps=${FPS},tpad=stop_mode=clone:stop_duration=${hold},format=yuv420p[v];` +
       `[${audio}]aresample=48000,aformat=channel_layouts=stereo,apad,afade=t=in:d=0.015,afade=t=out:st=${Math.max(0, len - 0.03)}:d=0.03[a]`,
       "-map", "[v]", "-map", "[a]", "-t", String(len), "-c:v", "libx264", "-preset", hurry() ? "ultrafast" : "veryfast", "-crf", "15", "-c:a", "pcm_s16le", file]);
     const first = words.length;
     for (const x of s.words) {
-      const a = x.s - s.trimStart, b = Math.min(x.e - s.trimStart, len);
+      const a = x.s - lead, b = Math.min(x.e - lead, len);
       if (b > 0 && a < len) words.push({ t: x.t, s: clock + Math.max(0, a), e: clock + b });
     }
     parts.push({ file, duration: len });
@@ -79,7 +82,7 @@ export async function compose(o: {
   await ffmpeg([...inputs, "-filter_complex", graph.join(";"), "-map", "[vout]", "-map", "[aout]", "-t", clock.toFixed(3),
     "-c:v", "libx264", "-preset", hurry() ? "veryfast" : "medium", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS),
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart+use_metadata_tags",
-    ...(o.disclose ? ["-metadata", "comment=AI-generated content (Realvia AI)", "-metadata", "ai_generated=true"] : []), file]);
+    ...(o.disclose === "video" ? ["-metadata", "comment=AI-generated content (Realvia AI)", "-metadata", "ai_generated=true"] : o.disclose === "voix" ? ["-metadata", "comment=AI-generated voice (Realvia AI)", "-metadata", "ai_voice=true"] : []), file]);
   await ffmpeg(["-ss", String(Math.min(0.6, clock / 3)), "-i", file, "-frames:v", "1", "-vf", "scale=540:-2", "-q:v", "4", poster]);
   return { file, poster, duration: (await probe(file)).duration };
 }

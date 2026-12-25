@@ -41,6 +41,7 @@ const files = execFileSync("git", ["ls-files", "-s", "src", "worker", "package-l
 const stamp = createHash("sha256").update(files + env.NEXT_PUBLIC_SUPABASE_URL + env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).digest("hex"), mark = ".next/realvia-perso";
 if (!existsSync(mark) || !existsSync("dist/worker.mjs") || readFileSync(mark, "utf8") !== stamp) {
   say("Préparation du site");
+  spawnSync("node", ["scripts/voices.mjs"], { stdio: "inherit" }); // sans elles, Realvia marche, mais sans voix off
   step("npm", ["run", "build"], env);
   step("npm", ["run", "build:worker"], env);
   writeFileSync(mark, stamp);

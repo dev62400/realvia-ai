@@ -48,7 +48,7 @@ export function Editor({ project: p, scenes, voices, hasLogo, canTranslate }: { 
 
       <div className="min-w-0">
         <div role="tablist" aria-label="Édition" className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
-          {([["scenes", "Scènes"], ["habillage", "Habillage"], ["voix", "Voix"], ["langues", "Langues"]] as const).filter(([id]) => !(clips && id === "voix")).map(([id, l]) => <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)} className={cx("-mb-px border-b-2 px-3.5 py-2.5 text-[15px]", tab === id ? "border-violet text-fg" : "border-transparent text-mute hover:text-fg")}>{l}</button>)}
+          {([["scenes", "Scènes"], ["habillage", "Habillage"], ["voix", "Voix"], ["langues", "Langues"]] as const).filter(([id]) => !(clips && id === "voix" && !voices.some((v) => v.provider === "libre"))).map(([id, l]) => <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)} className={cx("-mb-px border-b-2 px-3.5 py-2.5 text-[15px]", tab === id ? "border-violet text-fg" : "border-transparent text-mute hover:text-fg")}>{l}</button>)}
         </div>
 
         {tab === "scenes" && <>
@@ -64,7 +64,7 @@ export function Editor({ project: p, scenes, voices, hasLogo, canTranslate }: { 
           </div>
         </>}
         {tab === "habillage" && <Dressing p={p} busy={busy} hasLogo={hasLogo} hasClips={scenes.some((s) => s.source_path)} />}
-        {tab === "voix" && <VoiceTab p={p} voices={voices} busy={busy} />}
+        {tab === "voix" && <VoiceTab p={p} scenes={scenes} voices={voices} busy={busy} />}
         {tab === "langues" && <Languages p={p} busy={busy} enabled={canTranslate} />}
       </div>
     </div>
@@ -144,7 +144,7 @@ function Dressing({ p, busy, hasLogo, hasClips }: { p: Project; busy: boolean; h
       </section>
       <section className="space-y-4"><h2 className="text-[18px]">Logo et mention</h2>
         {hasLogo ? <label className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-violet" checked={x.logo} onChange={(e) => set({ logo: e.target.checked })} /> Afficher le logo de la marque</label> : <p className="text-[14px] text-mute">Ajoutez votre logo dans <a className="text-violet-soft underline" href="/app/marque">Identité de marque</a> pour l&apos;afficher.</p>}
-        {p.engine === "clips" && !p.ai_content ? <p className="text-[13.5px] text-mute">Vous avez déclaré que ces images sont réelles : la mention « générée par IA » n&apos;est pas affichée.</p> : <><Chips label="Position de la mention « générée par IA »" value={x.disclosurePosition} options={[{ id: "haut-gauche", label: "Haut gauche" }, { id: "haut-droite", label: "Haut droite" }, { id: "bas-gauche", label: "Bas gauche" }]} onChange={(v) => set({ disclosurePosition: v })} />
+        {p.engine === "clips" && !p.ai_content ? <p className="text-[13.5px] text-mute">Vous avez déclaré que ces images sont réelles : la vidéo ne porte que la mention « Voix générée par IA », si vous utilisez une voix off.</p> : <><Chips label="Position de la mention « générée par IA »" value={x.disclosurePosition} options={[{ id: "haut-gauche", label: "Haut gauche" }, { id: "haut-droite", label: "Haut droite" }, { id: "bas-gauche", label: "Bas gauche" }]} onChange={(v) => set({ disclosurePosition: v })} />
         <p className="text-[13.5px] text-mute">Cette mention est toujours affichée : le règlement européen sur l&apos;IA impose de signaler les personnes et voix de synthèse.</p></>}
       </section>
       <section className="space-y-4"><h2 className="text-[18px]">Musique</h2>
@@ -159,9 +159,16 @@ function Dressing({ p, busy, hasLogo, hasClips }: { p: Project; busy: boolean; h
   );
 }
 
-function VoiceTab({ p, voices, busy }: { p: Project; voices: VoiceOption[]; busy: boolean }) {
+function VoiceTab({ p, scenes, voices, busy }: { p: Project; scenes: Scene[]; voices: VoiceOption[]; busy: boolean }) {
   const [v, setV] = useState<Voice>(p.voice);
   const { pending, error, run } = useAct();
+  if (p.engine === "clips") {
+    const free = voices.filter((x) => x.provider === "libre"), on = p.voice.provider === "libre", readable = scenes.some((s) => s.kind === "broll" && s.line);
+    return <div className="space-y-5"><p className="text-soft">Une voix gratuite lit le texte de vos photos et des clips dont le son est coupé. {on ? `Voix actuelle : ${p.voice.name}.` : "Aucune voix pour l'instant."}</p>
+      {!readable && <Notice>Aucune scène à lire : ajoutez du texte à une photo, ou coupez le son d&apos;un clip dans l&apos;onglet Scènes.</Notice>}
+      <VoicePicker voices={free} value={v.provider === "libre" ? v : null} onChange={setV} lang={p.brief.language} />{error && <Notice tone="bad">{error}</Notice>}
+      <div className="flex flex-wrap gap-2"><Button kind="primary" disabled={busy || pending || !readable || v.provider !== "libre" || (on && v.id === p.voice.id)} onClick={() => run(() => changeVoice(p.id, v))}>{pending ? "Un instant…" : "Utiliser cette voix (gratuit)"}</Button>{on && <Button disabled={busy || pending} onClick={() => run(() => changeVoice(p.id, null))}>Retirer la voix</Button>}</div></div>;
+  }
   if (p.engine === "natif") return <Notice>Cette vidéo utilise le mode Tout-en-un : la voix est produite par le moteur vidéo avec l&apos;image. Pour choisir une voix, créez la vidéo en mode Voix verrouillée.</Notice>;
   return <div className="space-y-5"><VoicePicker voices={voices.filter((x) => (p.engine === "sandbox") === (x.provider === "sandbox"))} value={v} onChange={setV} lang={p.brief.language} /><p className="text-[14px] text-mute">Changer de voix remet les scènes parlées à animer. Vous verrez le coût avant de lancer.</p>{error && <Notice tone="bad">{error}</Notice>}<Button kind="primary" disabled={busy || pending || (v.id === p.voice.id && v.provider === p.voice.provider)} onClick={() => run(() => changeVoice(p.id, v))}>Utiliser cette voix</Button></div>;
 }
@@ -170,5 +177,5 @@ function Languages({ p, busy, enabled }: { p: Project; busy: boolean; enabled: b
   const [t, setT] = useState(""), router = useRouter();
   const { pending, error, run } = useAct();
   if (!enabled) return <Notice tone="warn">La traduction nécessite une clé Google Gemini.</Notice>;
-  return <div className="max-w-lg space-y-5"><p className="text-soft">{p.engine === "clips" ? "Realvia crée une copie de la vidéo avec les sous-titres traduits. La voix de vos clips ne change pas." : "Realvia crée une copie de la vidéo avec les répliques adaptées. Les images validées sont réutilisées, il ne reste que l'animation à lancer."}</p><Field label="Langue cible"><select className="field" value={t} onChange={(e) => setT(e.target.value)}><option value="">Choisir…</option>{LANGUAGES.filter((l) => l.id !== p.brief.language).map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></Field>{error && <Notice tone="bad">{error}</Notice>}<Button kind="primary" disabled={!t || busy || pending} onClick={() => run(() => translateProject(p.id, t), (d) => router.push(`/app/projets/${d.id}`))}>{pending ? "Traduction…" : `Traduire (${TRANSLATE_CREDITS} crédits)`}</Button></div>;
+  return <div className="max-w-lg space-y-5"><p className="text-soft">{p.engine === "clips" ? "Realvia crée une copie de la vidéo avec les textes traduits. La voix off change aussi de langue, pas le son de vos clips." : "Realvia crée une copie de la vidéo avec les répliques adaptées. Les images validées sont réutilisées, il ne reste que l'animation à lancer."}</p><Field label="Langue cible"><select className="field" value={t} onChange={(e) => setT(e.target.value)}><option value="">Choisir…</option>{LANGUAGES.filter((l) => l.id !== p.brief.language).map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></Field>{error && <Notice tone="bad">{error}</Notice>}<Button kind="primary" disabled={!t || busy || pending} onClick={() => run(() => translateProject(p.id, t), (d) => router.push(`/app/projets/${d.id}`))}>{pending ? "Traduction…" : `Traduire (${TRANSLATE_CREDITS} crédits)`}</Button></div>;
 }

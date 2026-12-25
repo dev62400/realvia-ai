@@ -13,7 +13,7 @@ COPY . .
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY NEXT_TELEMETRY_DISABLED=1
-RUN npm run build && npm run build:worker && npm prune --omit=dev && chown -R app:app /app/.next
+RUN node scripts/voices.mjs && npm run build && npm run build:worker && npm prune --omit=dev && chown -R app:app /app/.next
 ENV NODE_ENV=production
 USER app
 EXPOSE 3000

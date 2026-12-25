@@ -46,12 +46,12 @@ describe("sous-titres", () => {
     expect(Math.max(...g.map((x) => x.length))).toBeLessThanOrEqual(4);
   });
   it("empêche le texte de l'utilisateur d'ouvrir une balise ASS", () => {
-    const ass = buildAss({ w: 1080, h: 1920, words: [{ t: "{\\fs900}Salut", s: 0, e: 1 }], duration: 3, lastSceneStart: 1, settings, language: "fr", watermark: false, disclose: true });
+    const ass = buildAss({ w: 1080, h: 1920, words: [{ t: "{\\fs900}Salut", s: 0, e: 1 }], duration: 3, lastSceneStart: 1, settings, language: "fr", watermark: false, disclose: "video" });
     expect(ass).not.toContain("\\fs900");
     expect(ass).not.toContain("\\pos(0,0)");
   });
   it.each([["fr", "Vidéo générée par IA"], ["de", "KI-generiertes Video"]])("incruste la mention IA (%s) même sans sous-titres", (language, text) =>
-    expect(buildAss({ w: 1080, h: 1920, words: [], duration: 3, lastSceneStart: 0, settings: { ...settings, captions: "aucun" }, language, watermark: false, disclose: true })).toContain(text));
+    expect(buildAss({ w: 1080, h: 1920, words: [], duration: 3, lastSceneStart: 0, settings: { ...settings, captions: "aucun" }, language, watermark: false, disclose: "video" })).toContain(text));
   it("calcule des dimensions paires", () => { for (const f of ["9:16", "4:5", "1:1", "16:9"] as const) for (const r of ["720p", "1080p", "4k"] as const) { const { w, h } = frameSize(f, r); expect([w % 2, h % 2]).toEqual([0, 0]); } });
 });
 
@@ -69,7 +69,7 @@ describe("clé Google gratuite", () => {
     const keep = { ...process.env };
     Object.assign(process.env, { GEMINI_TEXT_ONLY: "1", FAL_KEY: "", ELEVENLABS_API_KEY: "" });
     try {
-      expect(capabilities()).toMatchObject({ text: true, textOnly: true, image: false, voice: false, engines: [], ready: false });
+      expect(capabilities()).toMatchObject({ text: true, textOnly: true, image: false, engines: [], ready: false });
       expect(() => image({ prompt: "x", refs: [], aspect: "9:16", size: "1K" })).toThrow();
       expect((await listVoices()).filter((v) => v.provider === "google")).toHaveLength(0);
     } finally { delete process.env.GEMINI_TEXT_ONLY; Object.assign(process.env, keep); }
@@ -109,4 +109,16 @@ it("un sous-titre ne mélange jamais deux scènes", () => {
   expect(chunk(glue(words)).map((g) => g.map((w) => w.t).join(" "))).toEqual(["au choix", "Composez\u00a0?"]);
   const ass = buildAss({ w: 1080, h: 1920, words: words.slice(0, 2), duration: 6, lastSceneStart: 0, settings: settingsSchema.parse({}), language: "fr", watermark: false, disclose: false });
   expect(ass).toContain("0:00:02.10,Cap");
+});
+
+describe("texte lu par les voix libres", () => {
+  it("écrit les prix, pourcentages et nombres en toutes lettres", async () => {
+    const { sentences, spokenText } = await import("@/core/spoken");
+    expect(spokenText("Il est à 29,90 €, dès 50€ d'achat.", "fr")).toBe("Il est à vingt-neuf euros quatre-vingt-dix, dès cinquante euros d'achat.");
+    expect(spokenText("1 250 € les 100 pièces, soit -20 % 🎁", "fr")).toBe("mille deux cent cinquante euros les cent pièces, soit moins vingt pour cent");
+    expect(spokenText("Lot revendeur – 50 coffrets « au choix »", "fr")).toBe("Lot revendeur, cinquante coffrets au choix");
+    expect(spokenText("Only €1,299.50 & free", "en")).toMatch(/one thousand two hundred ninety-nine euros? and fifty cents & free/);
+    for (const l of ["en", "es", "de", "it", "pt", "nl", "pl"]) expect(spokenText("29,90 € 20 % 3", l)).not.toMatch(/[\d€%]/);
+    expect(sentences("Un. Deux ! Trois ?", 12)).toEqual(["Un. Deux !", "Trois ?"]);
+  });
 });

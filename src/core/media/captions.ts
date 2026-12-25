@@ -1,4 +1,4 @@
-import { DISCLOSURE } from "../compliance";
+import { DISCLOSURE, VOICE_DISCLOSURE } from "../compliance";
 import type { Settings, Word } from "../schemas";
 
 /** Répartit les mots sur la durée parlée, au prorata de leur longueur, avec un temps mort après la ponctuation. */
@@ -55,7 +55,9 @@ function rounded(w: number, h: number, r: number): string {
 }
 const textWidth = (s: string, size: number) => [...s].reduce((n, c) => n + (/[iIl.,:!' ]/.test(c) ? 0.3 : /[mwMW€%]/.test(c) ? 0.9 : /[A-Z0-9]/.test(c) ? 0.68 : 0.58), 0) * size;
 
-export function buildAss(o: { w: number; h: number; words: Word[]; duration: number; lastSceneStart: number; settings: Settings; language: string; watermark: boolean; disclose: boolean }): string {
+/** Ce qui est de synthèse dans la vidéo, et doit donc être signalé. */
+export type Disclosure = false | "video" | "voix";
+export function buildAss(o: { w: number; h: number; words: Word[]; duration: number; lastSceneStart: number; settings: Settings; language: string; watermark: boolean; disclose: Disclosure }): string {
   const { w, h, settings: s } = o;
   const u = Math.min(w, h) / 1080;                         // unité relative au petit côté
   const wide = w > h;
@@ -90,7 +92,7 @@ export function buildAss(o: { w: number; h: number; words: Word[]; duration: num
 
   const m = Math.round(40 * u);
   const [corner, dx, dy] = s.disclosurePosition === "haut-droite" ? [9, w - m, m] : s.disclosurePosition === "bas-gauche" ? [1, m, h - m] : [7, m, m];
-  if (o.disclose) add(4, 0, o.duration, "Mention", `{\\an${corner}\\pos(${dx},${dy})}${DISCLOSURE[o.language] ?? DISCLOSURE.en}`);
+  if (o.disclose) add(4, 0, o.duration, "Mention", `{\\an${corner}\\pos(${dx},${dy})}${(o.disclose === "voix" ? VOICE_DISCLOSURE : DISCLOSURE)[o.language] ?? (o.disclose === "voix" ? VOICE_DISCLOSURE : DISCLOSURE).en}`);
   if (o.watermark) add(4, 0, o.duration, "Mention", `{\\an5\\pos(${w / 2},${Math.round(h * 0.42)})\\fs${Math.round(64 * u)}\\alpha&H90&\\b1}REALVIA AI · ESSAI`);
 
   if (s.price || s.offer) {

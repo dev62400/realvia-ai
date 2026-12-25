@@ -5,7 +5,7 @@ const ids = (list: readonly { id: string }[]) => z.string().refine((v) => list.s
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 
 export const voiceSchema = z.object({
-  provider: z.enum(["elevenlabs", "google", "sandbox"]),
+  provider: z.enum(["elevenlabs", "google", "libre", "sandbox"]),
   id: z.string().min(1).max(80).regex(/^[\w-]+$/),
   name: z.string().max(80),
 });

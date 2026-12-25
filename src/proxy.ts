@@ -22,4 +22,4 @@ export async function proxy(req: NextRequest) {
   for (const c of res.cookies.getAll()) go.cookies.set(c);
   return go;
 }
-export const config = { matcher: ["/((?!_next/static|_next/image|api/stripe|api/worker|sb/|favicon|icon|.*\\.(?:png|jpg|svg|webp|mp4|woff2)$).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|api/stripe|api/worker|api/voix|sb/|favicon|icon|.*\\.(?:png|jpg|svg|webp|mp4|woff2)$).*)"] };

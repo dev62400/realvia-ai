@@ -3,11 +3,12 @@ import type { Engine } from "../pricing";
 import * as eleven from "./elevenlabs";
 import * as fal from "./fal";
 import * as google from "./google";
+import * as libre from "./libre";
 import * as sandbox from "./sandbox";
 import { ProviderError, type ClipRequest, type ImageRequest, type SpeechRequest, type VideoTask } from "./types";
 
 export * from "./types";
-export type VoiceOption = { provider: "elevenlabs" | "google" | "sandbox"; id: string; name: string; gender: string; description: string; previewUrl: string | null };
+export type VoiceOption = { provider: "elevenlabs" | "google" | "libre" | "sandbox"; id: string; name: string; gender: string; description: string; previewUrl: string | null };
 
 /** Ce que la configuration actuelle permet réellement de faire. L'interface n'affiche rien d'autre. */
 export function capabilities() {
@@ -16,7 +17,7 @@ export function capabilities() {
   if (m && f) engines.push("studio");
   if (m) engines.push("natif");
   if (s) engines.push("sandbox");
-  return { google: g, fal: f, elevenlabs: e, sandbox: s, text: g, textOnly: g && !m, image: m || f || s, voice: e || m || s, engines, ready: engines.length > 0 };
+  return { google: g, fal: f, elevenlabs: e, sandbox: s, text: g, textOnly: g && !m, image: m || f || s, voice: e || m || s || libre.available(), engines, ready: engines.length > 0 };
 }
 export type Capabilities = ReturnType<typeof capabilities>;
 
@@ -30,6 +31,7 @@ export function image(r: ImageRequest & { label?: string }, engine?: Engine) {
 export function speak(provider: string, r: SpeechRequest) {
   if (provider === "elevenlabs" && env.elevenlabs) return eleven.speak(r);
   if (provider === "google" && env.googleMedia) return google.speak(r);
+  if (provider === "libre" && libre.available()) return libre.speak(r);
   if (provider === "sandbox" && env.sandbox) return sandbox.speak(r);
   throw new ProviderError("Le fournisseur de cette voix n'est plus configuré. Choisissez une autre voix.", false);
 }
@@ -51,6 +53,7 @@ export async function listVoices(): Promise<VoiceOption[]> {
   const voices: VoiceOption[] = [];
   if (env.elevenlabs) voices.push(...(await eleven.listVoices().catch((e) => { console.error("Voix ElevenLabs indisponibles :", e.message); return []; })));
   if (env.googleMedia) voices.push(...google.VOICES);
+  if (libre.available()) voices.push(...libre.VOICES);
   if (env.sandbox) voices.push(...sandbox.VOICES);
   cache = { at: Date.now(), voices };
   return voices;

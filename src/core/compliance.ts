@@ -45,6 +45,11 @@ export function checkText(text: string, bannedWords: string[] = []): Issue[] {
   return issues;
 }
 
+/** Images réelles, voix de synthèse. */
+export const VOICE_DISCLOSURE: Record<string, string> = {
+  fr: "Voix générée par IA", en: "AI-generated voice", es: "Voz generada por IA", de: "KI-generierte Stimme",
+  it: "Voce generata dall'IA", pt: "Voz gerada por IA", nl: "Door AI gegenereerde stem", pl: "Głos wygenerowany przez AI",
+};
 export const DISCLOSURE: Record<string, string> = {
   fr: "Vidéo générée par IA", en: "AI-generated video", es: "Vídeo generado por IA", de: "KI-generiertes Video",
   it: "Video generato dall'IA", pt: "Vídeo gerado por IA", nl: "Door AI gegenereerde video", pl: "Film wygenerowany przez AI",

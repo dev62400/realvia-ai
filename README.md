@@ -41,6 +41,7 @@ Sans clé IA, mettez `REALVIA_SANDBOX=1` : tout le parcours fonctionne avec des 
 ## Utiliser Realvia sans payer
 
 - **Monter mes clips** (`/app/clips`) fonctionne sans aucune clé : vous importez vos vidéos, Realvia ajoute sous-titres, prix, logo et musique, puis exporte le MP4. Aucun crédit n'est débité.
+- **Voix off gratuite** : dix voix libres, dans les huit langues de Realvia, calculées par votre propre serveur. `node scripts/voices.mjs` les installe (130 Mo ; fait tout seul sur Vercel, dans Docker et avec `npm run perso`). Modèle Supertonic 3, © 2026 Supertone Inc., licence OpenRAIL-M : usage commercial permis, avec des restrictions d'usage à relire dans la licence.
 - `GEMINI_TEXT_ONLY=1` avec une clé Google gratuite active les scripts, l'analyse du produit et la traduction. Les images, voix et vidéos payantes ne sont alors jamais appelées. Google peut utiliser les données envoyées avec l'offre gratuite pour améliorer ses produits : à éviter pour les données de vos clients.
 
 ## Clés à fournir

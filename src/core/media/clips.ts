@@ -26,7 +26,7 @@ export async function normaliseClip(input: string, output: string, format: Forma
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart", output], 600_000);
 }
 
-export const isImage = (path: string) => /\.(jpe?g|png|webp)$/i.test(path);
+export { isImage } from "./files";
 /** Durée d'une photo à l'écran : le temps de lire son texte, entre 3 et 7 secondes. */
 export const photoSeconds = (line: string) => (line.trim() ? Math.min(7, Math.max(3, Math.round((line.trim().length / 14 + 1.2) * 2) / 2)) : 3);
 

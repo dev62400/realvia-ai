@@ -7,7 +7,7 @@ import { previewVoice } from "@/server/actions/library";
 import { useAct } from "./client";
 import { cx, Notice } from "./ui";
 
-const PROVIDER = { elevenlabs: "ElevenLabs", google: "Google", sandbox: "Bac à sable" };
+const PROVIDER = { elevenlabs: "ElevenLabs", google: "Google", libre: "", sandbox: "Bac à sable" };
 
 export function VoicePicker({ voices, value, onChange, lang = "fr", gender = "" }: { voices: VoiceOption[]; value: Voice | null; onChange: (v: Voice) => void; lang?: string; gender?: string }) {
   const [filter, setFilter] = useState(gender);
