@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "@fontsource-variable/host-grotesk";
+
+@theme {
+  --font-sans: "Host Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0b0b0e;
+  --color-panel: #141419;
+  --color-raised: #1d1d24;
+  --color-line: #2b2b35;
+  --color-line-strong: #454553;
+  --color-fg: #f4f3f8;
+  --color-soft: #c5c3d1;
+  --color-mute: #9a98aa;
+  --color-violet: #8a5cff;
+  --color-violet-soft: #b9a1ff;
+  --color-blue: #3f7dff;
+  --color-good: #4fd1a1;
+  --color-warn: #f4b860;
+  --color-bad: #ff7d86;
+  --radius-card: 14px;
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@layer base {
+  html { background: var(--color-ink); color: var(--color-fg); color-scheme: dark; -webkit-font-smoothing: antialiased; }
+  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.018em; font-weight: 600; }
+  p { text-wrap: pretty; }
+  button, [role="button"], summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-violet-soft); outline-offset: 2px; }
+  ::selection { background: #8a5cff66; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@utility brand-fill { background-image: linear-gradient(100deg, #7b46ff, #3f6fff); }
+@utility card { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: var(--radius-card); }
+@utility field {
+  width: 100%; background: var(--color-ink); border: 1px solid var(--color-line-strong); border-radius: 9px; padding: 9px 12px; color: var(--color-fg);
+  transition: border-color 0.15s;
+  &::placeholder { color: var(--color-mute); }
+  &:hover { border-color: #5d5d6e; }
+  &:focus { border-color: var(--color-violet); outline: 2px solid #8a5cff55; outline-offset: 0; }
+}
+@utility num { font-variant-numeric: tabular-nums; }
+
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@utility working {
+  position: relative; overflow: hidden;
+  &::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #8a5cff2e, transparent); animation: sweep 1.7s var(--ease-out-soft) infinite; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }

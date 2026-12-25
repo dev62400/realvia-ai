@@ -1,0 +1,36 @@
+// Lu uniquement côté serveur et worker. Aucune de ces variables n'est préfixée NEXT_PUBLIC_ : elles ne quittent jamais le serveur.
+const v = (k: string) => process.env[k]?.trim() || undefined;
+
+export const env = {
+  get supabaseUrl() { return must("NEXT_PUBLIC_SUPABASE_URL"); },
+  get supabasePublishable() { return must("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"); },
+  get supabaseSecret() { return must("SUPABASE_SECRET_KEY"); },
+  get appUrl() { return v("APP_URL") ?? "http://localhost:3000"; },
+  get google() { return v("GEMINI_API_KEY"); },
+  get fal() { return v("FAL_KEY"); },
+  get elevenlabs() { return v("ELEVENLABS_API_KEY"); },
+  get stripe() { return v("STRIPE_SECRET_KEY"); },
+  get stripeWebhook() { return v("STRIPE_WEBHOOK_SECRET"); },
+  /** Calcul de TVA par Stripe Tax, à activer dans Stripe avant de mettre 1. */
+  get stripeTax() { return v("STRIPE_TAX") === "1"; },
+  /** Mode bac à sable : images et clips factices, marqués comme tels. Jamais en production. */
+  get sandbox() { return v("REALVIA_SANDBOX") === "1"; },
+  get adminEmails() { return (v("ADMIN_EMAILS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean); },
+  models: {
+    get text() { return v("GEMINI_TEXT_MODEL") ?? "gemini-3.8-flash"; },
+    get image() { return v("GEMINI_IMAGE_MODEL") ?? "gemini-nano-banana-2.1"; },
+    get tts() { return v("GEMINI_TTS_MODEL") ?? "gemini-3.8-flash-tts"; },
+    get video() { return v("GEMINI_VIDEO_MODEL") ?? "gemini-omni-1.2-flash"; },
+    get eleven() { return v("ELEVENLABS_MODEL") ?? "eleven_v3"; },
+    get avatar() { return v("FAL_AVATAR_MODEL") ?? "bytedance/omnihuman/v2"; },
+    get kling() { return v("FAL_KLING_MODEL") ?? "fal-ai/kling-video/v3/pro/image-to-video"; },
+  },
+  /** Moteur des plans produit : google (défaut) ou kling. */
+  get broll() { return v("BROLL_ENGINE") === "kling" ? "kling" : "google"; },
+};
+
+function must(k: string): string {
+  const x = v(k);
+  if (!x) throw new Error(`Variable d'environnement manquante : ${k}`);
+  return x;
+}

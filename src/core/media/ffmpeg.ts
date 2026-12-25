@@ -1,0 +1,45 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+function run(bin: string, args: string[], timeoutMs: number): Promise<{ out: string; err: string }> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "", err = "";
+    const timer = setTimeout(() => p.kill("SIGKILL"), timeoutMs);
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (err = (err + d).slice(-200_000)));
+    p.on("error", reject);
+    p.on("close", (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve({ out, err });
+      else reject(new Error(`${bin} a échoué (${code ?? "délai dépassé"}) : ${err.split("\n").slice(-6).join(" ").slice(0, 700)}`));
+    });
+  });
+}
+
+export const ffmpeg = (args: string[], timeoutMs = 900_000) => run("ffmpeg", ["-hide_banner", "-nostdin", "-y", ...args], timeoutMs);
+
+export async function probe(file: string): Promise<{ duration: number; width: number; height: number; hasAudio: boolean; hasVideo: boolean }> {
+  const { out } = await run("ffprobe", ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", file], 30_000);
+  const j = JSON.parse(out) as { format?: { duration?: string }; streams?: { codec_type: string; width?: number; height?: number }[] };
+  const v = j.streams?.find((s) => s.codec_type === "video");
+  return { duration: Number(j.format?.duration ?? 0), width: v?.width ?? 0, height: v?.height ?? 0, hasVideo: !!v, hasAudio: !!j.streams?.some((s) => s.codec_type === "audio") };
+}
+
+/** Début et fin de la parole, pour caler les sous-titres quand le moteur ne fournit pas de minutage. */
+export async function speechSpan(file: string, duration: number): Promise<{ start: number; end: number }> {
+  const { err } = await ffmpeg(["-i", file, "-vn", "-af", "silencedetect=noise=-34dB:d=0.25", "-f", "null", "-"], 60_000);
+  const starts = [...err.matchAll(/silence_start: (-?[\d.]+)/g)].map((m) => Number(m[1]));
+  const ends = [...err.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+  const start = starts[0] !== undefined && starts[0] <= 0.05 && ends[0] !== undefined && ends[0] < duration * 0.6 ? ends[0] : 0;
+  const last = starts.at(-1);
+  const trailing = last !== undefined && last > start + 0.4 && (ends.length < starts.length || (ends.at(-1) ?? 0) >= duration - 0.05);
+  return { start, end: trailing ? last : duration };
+}
+
+export async function withTemp<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), "realvia-"));
+  try { return await fn(dir); } finally { await rm(dir, { recursive: true, force: true }); }
+}
