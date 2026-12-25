@@ -4,7 +4,11 @@ const v = (k: string) => process.env[k]?.trim() || undefined;
 export const env = {
   get supabaseUrl() { return must("NEXT_PUBLIC_SUPABASE_URL"); },
   get supabasePublishable() { return must("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"); },
-  get supabaseSecret() { return must("SUPABASE_SECRET_KEY"); },
+  get supabaseSecret() { return v("SUPABASE_SECRET_KEY"); },
+  /** Clé limitée aux données de Realvia, utilisée quand la clé maîtresse n'est pas fournie (migration cle_serveur). */
+  get serverKey() { return this.supabaseSecret ? undefined : must("REALVIA_SERVER_KEY", "SUPABASE_SECRET_KEY ou REALVIA_SERVER_KEY"); },
+  /** 1 : compte possible seulement avec une invitation. */
+  get signupsClosed() { return v("SIGNUPS_CLOSED") === "1"; },
   get appUrl() { return v("APP_URL") ?? v("RENDER_EXTERNAL_URL") ?? (v("VERCEL_PROJECT_PRODUCTION_URL") && `https://${v("VERCEL_PROJECT_PRODUCTION_URL")}`) ?? "http://localhost:3000"; },
   get vercel() { return !!v("VERCEL"); },
   /** Aucun worker permanent : les jobs sont lancés à la demande par `/api/worker`. */
@@ -43,8 +47,8 @@ export const env = {
   get broll() { return v("BROLL_ENGINE") === "kling" ? "kling" : "google"; },
 };
 
-function must(k: string): string {
+function must(k: string, label = k): string {
   const x = v(k);
-  if (!x) throw new Error(`Variable d'environnement manquante : ${k}`);
+  if (!x) throw new Error(`Variable d'environnement manquante : ${label}`);
   return x;
 }

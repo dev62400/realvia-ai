@@ -58,7 +58,7 @@ Les clés restent sur le serveur et le worker. Seules l'adresse et la clé publi
 
 ## Mettre en ligne sur Vercel, sans serveur permanent
 
-`vercel.json` suffit : le site est servi par Vercel, et chaque montage est lancé à la demande par `/api/worker` (5 minutes au plus). Une seule valeur est à saisir, `SUPABASE_SECRET_KEY`. L'adresse et la clé publique de la base sont dans `.env.production`.
+`vercel.json` suffit : le site est servi par Vercel, et chaque montage est lancé à la demande par `/api/worker` (5 minutes au plus). Une seule valeur secrète est nécessaire : `SUPABASE_SECRET_KEY`, ou `REALVIA_SERVER_KEY`, une clé limitée aux données de Realvia (son empreinte SHA-256 va dans `private.server_keys`). Avec `SIGNUPS_CLOSED=1`, un compte ne se crée que par `/inscription?invitation=CODE`, à usage unique (empreinte dans `private.invites`). L'adresse et la clé publique de la base sont dans `.env.production`.
 
 - Réglages par défaut sur Vercel : 1080p et 50 Mo par clip, la limite de l'offre gratuite de Supabase.
 - Dans Supabase, **Authentication > URL Configuration**, mettez l'adresse du site en *Site URL* et ajoutez-la, suivie de `/**`, aux adresses de redirection.

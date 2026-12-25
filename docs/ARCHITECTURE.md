@@ -91,6 +91,8 @@ Hypothèses : 1 $ = 0,90 €, crédits entièrement consommés, frais de carte d
 - L'import par lien refuse les adresses internes, y compris après redirection. Derrière un proxy sortant, c'est à lui de bloquer les réseaux privés.
 - Suppression du compte : fichiers et données effacés.
 
+**Clé serveur limitée.** Sans la clé maîtresse Supabase, le serveur s'identifie avec `REALVIA_SERVER_KEY`, dans l'en-tête `x-realvia-server`. Une fonction appelée avant chaque requête compare son empreinte et donne les droits du serveur sur `public` ; le stockage applique la même règle au seul bucket `media`. Elle ne donne accès ni à la gestion des comptes ni aux réglages du projet. Quiconque la détient peut lire et modifier toutes les données de Realvia : elle reste côté serveur, et se révoque en supprimant sa ligne dans `private.server_keys`.
+
 ## Conformité
 
 - **Mention IA** incrustée dans chaque export et inscrite dans les métadonnées. L'obligation de signaler les hypertrucages s'applique [depuis le 2 août 2026](https://www.goodwinlaw.com/en/insights/publications/2026/08/alerts-technology-dpc-eu-ai-act-transparency-obligations-now-in-force). Le marquage lisible par machine demandé aux fournisseurs va plus loin que de simples métadonnées : voir ci-dessous.

@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "./env";
 
 // Hébergement sans programme permanent (Vercel) : chaque mise en file réveille `/api/worker`, qui vide la file puis s'arrête.
-const token = () => createHmac("sha256", env.supabaseSecret).update("realvia-worker").digest("hex");
+const token = () => createHmac("sha256", (env.supabaseSecret ?? env.serverKey)!).update("realvia-worker").digest("hex");
 export const workerAuth = () => `Bearer ${token()}`;
 export function isWorkerCall(header: string | null): boolean {
   const a = Buffer.from(header ?? ""), b = Buffer.from(workerAuth());

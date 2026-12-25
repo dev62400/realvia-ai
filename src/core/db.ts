@@ -5,7 +5,10 @@ import { kick } from "./kick";
 let client: SupabaseClient | null = null;
 /** Client à droits complets : serveur et worker uniquement. Toujours filtrer par workspace_id. */
 export function admin(): SupabaseClient {
-  return (client ??= createClient(env.supabaseUrl, env.supabaseSecret, { auth: { persistSession: false, autoRefreshToken: false } }));
+  const auth = { persistSession: false, autoRefreshToken: false };
+  return (client ??= env.supabaseSecret
+    ? createClient(env.supabaseUrl, env.supabaseSecret, { auth })
+    : createClient(env.supabaseUrl, env.supabasePublishable, { auth, global: { headers: { "x-realvia-server": env.serverKey! } } }));
 }
 
 export function ok<T>(r: { data: T; error: { message: string } | null }): NonNullable<T> {

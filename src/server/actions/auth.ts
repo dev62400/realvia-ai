@@ -23,6 +23,15 @@ export async function signUp(_: FormState, f: FormData): Promise<FormState> {
     return { error: k === "password" ? "Le mot de passe doit contenir au moins 8 caractères." : k === "terms" ? "Acceptez les règles d'utilisation pour continuer." : "Vérifiez votre nom et votre e-mail." };
   }
   const { email, password, full_name, company } = r.data;
+  const code = z.string().min(20).max(200).safeParse(f.get("invitation"));
+  if (code.success) {
+    const { data: state, error } = await admin().rpc("create_invited_account", { p_code: code.data, p_email: email, p_password: password, p_name: full_name, p_company: company });
+    if (error) { console.error("Invitation :", error.message); return { error: "Inscription impossible pour le moment. Réessayez." }; }
+    if (state !== "ok") return { error: state === "exists" ? "Un compte existe déjà avec cet e-mail. Connectez-vous." : "Cette invitation n'est plus valable." };
+    const signed = await (await userClient()).auth.signInWithPassword({ email, password });
+    redirect(signed.error ? "/connexion" : "/app");
+  }
+  if (env.signupsClosed) return { error: "Les inscriptions ne sont pas encore ouvertes." };
   const { data, error } = await (await userClient()).auth.signUp({ email, password, options: { data: { full_name, company }, emailRedirectTo: `${env.appUrl}/auth/confirm` } });
   if (error) return { error: error.code === "user_already_exists" ? "Un compte existe déjà avec cet e-mail. Connectez-vous." : error.code === "weak_password" ? "Choisissez un mot de passe plus solide." : "Inscription impossible pour le moment. Réessayez." };
   if (!data.session) return { notice: "Compte créé. Ouvrez l'e-mail que nous venons de vous envoyer pour confirmer votre adresse." };
@@ -71,7 +80,7 @@ export async function deleteAccount(confirm: string) {
     for (let i = 0; i < files.length; i += 100) await bucket.remove(files.slice(i, i + 100));
     await db.from("workspaces").delete().eq("id", s.workspace.id);
     await (await userClient()).auth.signOut();
-    const { error } = await db.auth.admin.deleteUser(s.userId);
+    const { error } = await db.rpc("delete_account", { p_user: s.userId });
     if (error) throw new Error(error.message);
   });
   if (r.ok) redirect("/");
