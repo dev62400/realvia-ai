@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { language, TONES, type Duration } from "@/core/catalog";
-import { admin, done, enqueue, moveCredits, ok, putMedia, type NewJob } from "@/core/db";
+import { admin, browserUrl, done, enqueue, moveCredits, ok, putMedia, type NewJob } from "@/core/db";
 import { env } from "@/core/env";
 import { fetchPublic } from "@/core/net";
 import { LAUNCH_ERRORS } from "@/core/pipeline";
@@ -39,7 +39,7 @@ export async function createUpload(kind: keyof typeof KINDS, type: string, size:
     const path = `${s.workspace.id}/uploads/${crypto.randomUUID()}.${ext}`;
     const { data, error } = await admin().storage.from("media").createSignedUploadUrl(path);
     if (error) throw new Error(error.message);
-    return { path, url: data.signedUrl };
+    return { path, url: browserUrl(data.signedUrl) };
   });
 }
 const uploaded = (s: Session, path: string) => {

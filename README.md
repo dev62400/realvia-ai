@@ -4,6 +4,16 @@ Plateforme SaaS qui transforme une fiche produit en publicité vidéo présenté
 
 L'architecture, l'étude des moteurs IA, les coûts et les limites connues sont dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Essayer sans rien installer ni payer
+
+[Ouvrir Realvia dans GitHub Codespaces](https://codespaces.new/dev62400/realvia-ai?quickstart=1)
+
+GitHub prépare une machine avec le site, le worker et la base de données, puis ouvre Realvia dans un nouvel onglet. Aucune clé n'est demandée et le compte que vous créez est administrateur. Prévoyez plusieurs minutes la première fois. L'adresse n'est accessible qu'à votre compte GitHub.
+
+- Compte GitHub gratuit : 120 heures-cœur par mois, soit environ 60 heures sur cette machine à 2 cœurs.
+- Arrêtez la machine quand vous avez fini, depuis <https://github.com/codespaces>. Vos vidéos y restent jusqu'à sa suppression. GitHub supprime une machine inutilisée après un délai, 30 jours par défaut : téléchargez vos MP4.
+- Sur votre propre ordinateur, avec Docker, Node 22, FFmpeg et la police Inter : `npm install && npm run perso`.
+
 ## Lancer en local
 
 Prérequis : Node 22, Docker, FFmpeg et la police Inter (`apt install ffmpeg fonts-inter`).

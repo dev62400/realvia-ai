@@ -1,0 +1,17 @@
+{
+  "name": "Realvia",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {},
+    "ghcr.io/devcontainers/features/node:2": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 2, "memory": "8gb", "storage": "32gb" },
+  "onCreateCommand": "sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-inter",
+  "updateContentCommand": "npm ci --no-audit --no-fund && npm run perso -- --prepare",
+  "postAttachCommand": "npm run perso",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Realvia", "onAutoForward": "openBrowserOnce" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}

@@ -82,3 +82,18 @@ it("un petit serveur plafonne la résolution, sans jamais élargir une offre", a
   expect(capPlan(planOf("decouverte"), "1080p").maxResolution).toBe("720p");
   expect(capPlan(ADMIN_PLAN, null).maxResolution).toBe("4k");
 });
+
+it("le mode personnel, où tout compte est administrateur, ne s'active jamais avec une base en ligne", async () => {
+  const { env } = await import("@/core/env"), { browserUrl } = await import("@/core/db");
+  const keep = { ...process.env };
+  try {
+    Object.assign(process.env, { REALVIA_PERSO: "1", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" });
+    expect(env.personal).toBe(false);
+    expect(browserUrl("https://abc.supabase.co/x")).toBe("https://abc.supabase.co/x");
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
+    expect(env.personal).toBe(true);
+    expect(browserUrl("http://127.0.0.1:54321/storage/v1/object/sign/a?token=b")).toBe("/sb/storage/v1/object/sign/a?token=b");
+    delete process.env.REALVIA_PERSO;
+    expect(env.personal).toBe(false);
+  } finally { delete process.env.REALVIA_PERSO; Object.assign(process.env, keep); }
+});

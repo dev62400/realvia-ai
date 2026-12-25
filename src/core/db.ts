@@ -25,10 +25,12 @@ export async function getMedia(path: string): Promise<Buffer> {
   if (error) throw new Error(`Stockage : ${error.message}`);
   return Buffer.from(await data.arrayBuffer());
 }
+/** En mode personnel, le navigateur ne voit pas la base : ses fichiers passent par `/sb`, relayé par le site (next.config.ts). */
+export const browserUrl = (url: string) => (env.personal ? url.replace(env.supabaseUrl, "/sb") : url);
 export async function signedUrl(path: string, seconds: number, download?: string): Promise<string> {
   const { data, error } = await bucket().createSignedUrl(path, seconds, download ? { download } : undefined);
   if (error) throw new Error(`Stockage : ${error.message}`);
-  return data.signedUrl;
+  return browserUrl(data.signedUrl);
 }
 
 export type NewJob = { type: "product_analyze" | "character_generate" | "scene_keyframe" | "scene_animate" | "project_render"; target_id: string; project_id?: string; scene_id?: string; credits?: number };

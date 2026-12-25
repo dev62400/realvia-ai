@@ -14,6 +14,7 @@
     "worker": "tsx --env-file-if-exists=.env.local worker/index.ts",
     "worker:prod": "node dist/worker.mjs",
     "solo": "node scripts/solo.mjs",
+    "perso": "node scripts/perso.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:start": "supabase start",

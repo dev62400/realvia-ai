@@ -17,6 +17,11 @@ export const env = {
   get stripeTax() { return v("STRIPE_TAX") === "1"; },
   /** Mode bac à sable : images et clips factices, marqués comme tels. Jamais en production. */
   get sandbox() { return v("REALVIA_SANDBOX") === "1"; },
+  /**
+   * Mode personnel (`npm run perso`) : tout tourne sur une seule machine, pour une seule personne. Tout compte est administrateur,
+   * et les fichiers passent par le site. Sans effet si la base n'est pas locale, pour ne jamais s'activer sur un vrai site.
+   */
+  get personal() { return v("REALVIA_PERSO") === "1" && new URL(this.supabaseUrl).hostname === "127.0.0.1"; },
   get adminEmails() { return (v("ADMIN_EMAILS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean); },
   /** Taille maximale d'un clip importé. 50 Mo au plus avec l'offre gratuite de Supabase. */
   get maxClipMb() { return Math.min(150, Number(v("MAX_CLIP_MB")) || 150); },

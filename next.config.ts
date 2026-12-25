@@ -8,7 +8,15 @@ const csp = [
   "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' https://checkout.stripe.com https://billing.stripe.com", "object-src 'none'",
 ].join("; ");
 
+// Mode personnel : la base locale n'est joignable que par ce relais, limité aux fichiers signés.
+const personal = process.env.REALVIA_PERSO === "1" && supabase.startsWith("http://127.0.0.1");
+
 const config: NextConfig = {
+  ...(personal && {
+    rewrites: async () => [{ source: "/sb/storage/v1/object/:path*", destination: `${supabase}/storage/v1/object/:path*` }],
+    // GitHub Codespaces affiche le site à une adresse relayée, différente de celle que voit le serveur.
+    experimental: { serverActions: { allowedOrigins: ["localhost:3000", "*.app.github.dev"] } },
+  }),
   poweredByHeader: false,
   serverExternalPackages: ["sharp"],
   async headers() {

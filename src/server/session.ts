@@ -28,7 +28,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const profile = (await db.from("profiles").select("*").eq("id", data.user.id).maybeSingle()).data;
   if (!profile) return null;
   // Uniquement sur une adresse confirmée : sinon, n'importe qui pourrait s'inscrire avec l'e-mail d'un administrateur.
-  if (profile.role !== "admin" && data.user.email_confirmed_at && env.adminEmails.includes((data.user.email ?? "").toLowerCase())) {
+  if (profile.role !== "admin" && data.user.email_confirmed_at && (env.personal || env.adminEmails.includes((data.user.email ?? "").toLowerCase()))) {
     await db.from("profiles").update({ role: "admin" }).eq("id", profile.id);
     profile.role = "admin";
   }
