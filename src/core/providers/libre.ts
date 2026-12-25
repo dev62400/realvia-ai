@@ -7,8 +7,8 @@ import { sentences, spokenText } from "../spoken";
 import { ProviderError, type Result, type Speech, type SpeechRequest } from "./types";
 
 const DIR = join(/* turbopackIgnore: true */ process.cwd(), "vendor/voix"), RATE = 44_100;
-const here = () => existsSync(join(DIR, "voice.bin"));
-/** Sur Vercel, le modèle n'est joint qu'à `/api/voix` : les autres fonctions l'appellent. */
+/** Sur Vercel, le modèle n'est joint qu'à `/api/voix` : les autres fonctions l'appellent, même si une partie des fichiers les a suivies. */
+const here = () => !env.vercel && existsSync(join(DIR, "voice.bin"));
 export const available = () => process.env.FREE_VOICES !== "0" && (env.vercel || here());
 
 const v = (id: string, name: string, gender: string, description: string) => ({ provider: "libre" as const, id, name, gender, description, previewUrl: null });
