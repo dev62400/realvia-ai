@@ -16,6 +16,8 @@ export const env = {
   get google() { return v("GEMINI_API_KEY"); },
   /** Clé Google gratuite : textes seulement. Images, voix et vidéos, payantes, ne sont jamais appelées. */
   get googleMedia() { return v("GEMINI_TEXT_ONLY") === "1" ? undefined : v("GEMINI_API_KEY"); },
+  /** 0 = Nano Banana et textes seulement : aucun moteur vidéo, bien plus cher, n'est proposé. */
+  get aiVideo() { return v("AI_VIDEO") !== "0"; },
   get fal() { return v("FAL_KEY"); },
   get elevenlabs() { return v("ELEVENLABS_API_KEY"); },
   get stripe() { return v("STRIPE_SECRET_KEY"); },

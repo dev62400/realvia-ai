@@ -35,6 +35,8 @@ La mention IA n'est retirée que si l'utilisateur déclare des images réelles e
 
 **Photos.** Une photo devient une scène animée (zoom lent, fond flou) dont la durée suit le texte ou la voix.
 
+**Mode Images Nano Banana.** Le personnage et une image par scène viennent de Nano Banana (0,034 $ l'image en 1K, documentation Google), avec le portrait et le produit en référence. Le mouvement et la voix sont gratuits. Une vidéo de trois scènes coûte environ 0,12 $, contre 1,70 $ avec le moteur vidéo. Les lèvres ne bougent pas.
+
 **Voix off libre.** Supertonic 3 tourne sur processeur via sherpa-onnx, sans appel externe : environ 0,4 s de calcul par seconde de voix sur un cœur, 400 Mo de mémoire. Sur Vercel, le modèle dépasse la place restante dans `/api/worker` : il est isolé dans `/api/voix`, réservé au serveur. Prix et nombres sont écrits en toutes lettres avant lecture (`src/core/spoken.ts`), les sous-titres gardent le texte d'origine. La vidéo porte alors la mention « Voix générée par IA ».
 
 ## Moteurs étudiés

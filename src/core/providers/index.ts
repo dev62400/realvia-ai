@@ -14,8 +14,9 @@ export type VoiceOption = { provider: "elevenlabs" | "google" | "libre" | "sandb
 export function capabilities() {
   const g = !!env.google, m = !!env.googleMedia, f = !!env.fal, e = !!env.elevenlabs, s = env.sandbox;
   const engines: Engine[] = [];
-  if (m && f) engines.push("studio");
-  if (m) engines.push("natif");
+  if (m && libre.available()) engines.push("images");
+  if (m && f && env.aiVideo) engines.push("studio");
+  if (m && env.aiVideo) engines.push("natif");
   if (s) engines.push("sandbox");
   return { google: g, fal: f, elevenlabs: e, sandbox: s, text: g, textOnly: g && !m, image: m || f || s, voice: e || m || s || libre.available(), engines, ready: engines.length > 0 };
 }

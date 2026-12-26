@@ -1,5 +1,5 @@
 // La chaîne complète avec les vrais adaptateurs, face à des réponses au format officiel : images, voix, vidéo, montage, remboursement.
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -27,12 +27,12 @@ async function drain() {
   }
   throw new Error("La file ne se vide pas.");
 }
-async function project(engine: Engine, format = "9:16") {
+async function project(engine: Engine, format = "9:16", voice = { provider: "elevenlabs", id: "voix1", name: "V" }) {
   const image = await putMedia(`${u.ws}/uploads/${crypto.randomUUID()}.jpg`, assets.jpg, "image/jpeg");
   const product = ok(await admin().from("products").insert({ workspace_id: u.ws, name: "Flacon", images: [image], claims: ["Recharge en 10 minutes"], status: "ready" }).select("*").single()) as { id: string };
   const character = ok(await admin().from("characters").insert({ workspace_id: u.ws, name: "Léa", attributes: { gender: "femme", age: 29, personality: "chaleureux", accent: "", details: "" }, identity_prompt: "a 29-year-old woman, chestnut hair", voice: { provider: "elevenlabs", id: "voix1", name: "V" }, portrait_path: image, sheet_path: image, status: "ready" }).select("*").single()) as { id: string };
   const p = ok(await admin().from("projects").insert({
-    workspace_id: u.ws, title: "Essai", product_id: product.id, character_id: character.id, engine, auto_animate: true, voice: { provider: "elevenlabs", id: "voix1", name: "V" }, settings: settingsSchema.parse({ price: "29 €" }),
+    workspace_id: u.ws, title: "Essai", product_id: product.id, character_id: character.id, engine, auto_animate: true, voice, settings: settingsSchema.parse({ price: "29 €" }),
     brief: { style: "ugc", tone: "naturel", language: "fr", duration: 10, format, resolution: "720p", environment: "salon", environmentPrompt: "" },
   }).select("*").single()) as Project;
   const rows = ok(await admin().from("scenes").insert((["talking", "broll"] as const).map((kind, i) => ({ project_id: p.id, workspace_id: u.ws, position: i, kind, line: i ? "Il se recharge en dix minutes." : "Vous manquez de place ?", action: "Elle montre le flacon", shot: "Plan buste", target_seconds: 4 }))).select("*")) as Scene[];
@@ -82,6 +82,24 @@ it("tout-en-un en 1:1 : une seule clé Google, recadrage au montage", async () =
   const clip = fake.calls.find((c) => c.body?.response_format?.type === "video" && c.body.input[0].text.includes("Vous manquez de place ?"))!;
   expect(clip.body).toMatchObject({ background: true, response_format: { aspect_ratio: "9:16", resolution: "720p", duration: expect.stringMatching(/^\d+s$/) } });
 });
+
+it.skipIf(!existsSync("vendor/voix/voice.bin"))("images Nano Banana : seules les images sont payées, la voix et le mouvement sont gratuits", async () => {
+  fake = fakeProviders(googleFile);
+  const { p, rows } = await project("images", "9:16", { provider: "libre", id: "f1", name: "Emma" }), before = await credits(u.ws);
+  expect(await launch(p, rows, "keyframe")).toBeNull();
+  await drain();
+  const { project: r, scenes } = await finished(p.id, 720, 1280);
+  expect(scenes.every((s) => s.audio_path && s.clip_path)).toBe(true);
+  expect(scenes[0]!.words!.map((w) => w.t).join(" ")).toBe("Vous manquez de place ?");
+  expect(Number(r.output_duration)).toBeGreaterThan(4.5);
+  // Un appel par image, avec le visage et le produit en référence, et aucun appel vidéo.
+  const paid = fake.calls.filter((c) => c.body?.response_format);
+  expect(paid.filter((c) => c.body.response_format.type === "image")).toHaveLength(2);
+  expect(paid.filter((c) => ["video", "audio"].includes(c.body.response_format.type))).toHaveLength(0);
+  expect(before - (await credits(u.ws))).toBe(6);
+  const usd = (await spent(p.id)).reduce((n, x) => n + Number(x.cost_usd), 0);
+  expect(usd).toBeGreaterThan(0.06); expect(usd).toBeLessThan(0.12);
+}, 60_000);
 
 it("contenu refusé : pas de relance, message clair, crédits rendus", async () => {
   fake = fakeProviders((c) => (c.body?.response_format?.type === "image" ? Response.json({ error: { message: "Blocked by safety policy" } }, { status: 400 }) : undefined));

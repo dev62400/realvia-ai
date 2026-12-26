@@ -132,6 +132,7 @@ async function sceneAnimate(job: Job) {
   const ctx = ctxOf(job), { brief, engine } = project;
   if (!scene.keyframe_path) throw new ProviderError("Générez d'abord l'image de cette scène.", false);
   const base = `${project.workspace_id}/projects/${project.id}/${scene.id}`;
+  if (engine === "images") return scenePhoto(job, project, scene);
   let { audio_path, words } = scene;
   let task = job.provider_state;
 
@@ -179,6 +180,26 @@ async function sceneAnimate(job: Job) {
   });
   const clip_path = await putMedia(`${base}-clip-${job.id}.mp4`, video, "video/mp4");
   await setScene(scene.id, { clip_path, clip_duration: meta.duration, words: meta.words, trim_start: 0, trim_end: 0, status: "ready", error: null });
+  await advance(project.id);
+}
+
+/** Moteur « images » : l'image Nano Banana de la scène, un zoom lent et une voix libre. Aucun appel payant ici. */
+async function scenePhoto(job: Job, project: Project, scene: Scene) {
+  const base = `${project.workspace_id}/projects/${project.id}/${scene.id}`, { brief } = project;
+  let voice: Awaited<ReturnType<typeof prepareVoice>> | null = null, audio_path: string | null = null;
+  if (scene.line.trim()) {
+    const said = await track(ctxOf(job), "voix", () => speak(project.voice.provider, { text: scene.line, voiceId: project.voice.id, language: language(brief.language).bcp47, direction: "" }));
+    voice = await prepareVoice(said.audio, said.words, scene.line, 0);
+    audio_path = await putMedia(`${base}-voix-${job.id}.wav`, voice.voice, "audio/wav");
+  }
+  const seconds = voice ? Math.max(2.5, Math.ceil((voice.duration + 0.5) * 10) / 10) : Math.max(2.5, Math.min(6, Number(scene.target_seconds)));
+  const clip = await withTemp(async (dir) => {
+    await writeFile(`${dir}/p.jpg`, await getMedia(scene.keyframe_path!));
+    await photoClip(`${dir}/p.jpg`, `${dir}/c.mp4`, brief.format, brief.resolution, seconds, scene.position % 2 === 1, true);
+    return { bytes: await readFile(`${dir}/c.mp4`), duration: (await probe(`${dir}/c.mp4`)).duration };
+  });
+  const clip_path = await putMedia(`${base}-clip-${job.id}.mp4`, clip.bytes, "video/mp4");
+  await setScene(scene.id, { clip_path, clip_duration: clip.duration, audio_path, words: voice?.words ?? null, trim_start: 0, trim_end: 0, status: "ready", error: null });
   await advance(project.id);
 }
 
@@ -238,7 +259,7 @@ async function projectRender(job: Job) {
     const segments: Segment[] = await Promise.all(scenes.map(async (s, i) => {
       await writeFile(`${dir}/c${i}.mp4`, await getMedia(s.clip_path!));
       if (s.audio_path) await writeFile(`${dir}/v${i}.wav`, await getMedia(s.audio_path));
-      return { clip: `${dir}/c${i}.mp4`, voice: s.audio_path ? `${dir}/v${i}.wav` : null, words: s.words ?? [], trimStart: Number(s.trim_start), trimEnd: Number(s.trim_end), own: !!s.source_path, mute: !!s.source_path && s.kind === "broll" };
+      return { clip: `${dir}/c${i}.mp4`, voice: s.audio_path ? `${dir}/v${i}.wav` : null, words: s.words ?? [], trimStart: Number(s.trim_start), trimEnd: Number(s.trim_end), own: !!s.source_path || project.engine === "images", mute: !!s.source_path && s.kind === "broll" };
     }));
     let logo: string | null = null, music: string | null = null;
     if (project.settings.logo && brand?.logo_path) {

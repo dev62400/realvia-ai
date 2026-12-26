@@ -49,6 +49,7 @@ Sans clé IA, mettez `REALVIA_SANDBOX=1` : tout le parcours fonctionne avec des 
 | Variable | Ce qu'elle débloque | Où l'obtenir |
 |---|---|---|
 | `GEMINI_API_KEY` | Analyse produit, scripts, personnages, voix, vidéo. **Suffit pour une première vraie vidéo.** | Google AI Studio, facturation activée |
+| `AI_VIDEO=0` (réglage) | Limite Google à Nano Banana et aux textes : une image par scène (environ 0,04 $), voix gratuite et mouvement calculé par Realvia. Les moteurs vidéo, bien plus chers, ne sont plus proposés. | — |
 | `FAL_KEY` | Mode « Voix verrouillée » (OmniHuman) et plans produit Kling | fal.ai, crédit prépayé |
 | `ELEVENLABS_API_KEY` | Voix plus expressives, sous-titres calés au mot près | ElevenLabs, offre payante pour l'usage commercial |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Abonnements et packs de crédits | Stripe |

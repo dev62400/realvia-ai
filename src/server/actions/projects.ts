@@ -60,6 +60,7 @@ export async function createProject(input: { title: string; productId: string; c
     if (product.status !== "ready") throw new UserError("L'analyse du produit n'est pas terminée.");
     if (character.status !== "ready") throw new UserError("Le personnage n'est pas encore prêt.");
     if (character.sandbox && engine !== "sandbox") throw new UserError("Ce personnage est factice. Créez-en un nouveau avec un vrai moteur d'image.");
+    if (engine === "images" && voice.provider !== "libre") throw new UserError("Choisissez une des voix gratuites pour ce mode.");
     if (engine !== "natif" && !(await listVoices()).some((v) => v.provider === voice.provider && v.id === voice.id)) throw new UserError("Choisissez une voix disponible.");
     await guard(s, { scenes, environment: brief.environmentPrompt, product, character: character.attributes.details });
 
@@ -208,6 +209,7 @@ export async function changeVoice(projectId: string, input: Voice | null) {
     if (project.engine === "natif") throw new UserError("En mode Tout-en-un, la voix est produite par le moteur vidéo.");
     const v = voiceSchema.parse(input);
     if (!(await listVoices()).some((x) => x.provider === v.provider && x.id === v.id)) throw new UserError("Cette voix n'est pas disponible.");
+    if (project.engine === "images" && v.provider !== "libre") throw new UserError("Choisissez une des voix gratuites pour ce mode.");
     done(await admin().from("projects").update({ voice: v }).eq("id", projectId));
     done(await admin().from("scenes").update({ status: "keyframe_ready" }).eq("project_id", projectId).eq("status", "ready").neq("line", "").is("source_path", null));
     ok(await admin().rpc("sync_project", { p_project: projectId }));

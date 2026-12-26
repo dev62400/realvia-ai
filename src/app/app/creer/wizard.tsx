@@ -21,11 +21,14 @@ import { createProject } from "@/server/actions/projects";
 
 const STEPS = ["Produit", "Personnage", "Décor", "Script", "Voix", "Génération"] as const;
 const ENGINES: Record<Engine, { label: string; text: string }> = {
+  images: { label: "Images Nano Banana", text: "Une photo réaliste du personnage avec votre produit pour chaque scène, un mouvement lent et une voix gratuite. Le plus économique : les lèvres ne bougent pas." },
   studio: { label: "Voix verrouillée", text: "La voix du personnage est générée à part, puis le visage est animé dessus. Même voix dans toutes vos vidéos." },
   natif: { label: "Tout-en-un", text: "Le moteur vidéo produit l'image et la voix ensemble. Plus économique, mais le timbre peut varier d'une scène à l'autre." },
   clips: { label: "Mes clips", text: "Vos propres vidéos, montées sans moteur IA." },
   sandbox: { label: "Bac à sable", text: "Médias factices pour tester le parcours. Aucun moteur IA n'est appelé." },
 };
+/** Le mode Images n'utilise que les voix libres, sans coût. */
+const voicesFor = (e: Engine, all: VoiceOption[]) => all.filter((v) => (e === "images" ? v.provider === "libre" : (e === "sandbox") === (v.provider === "sandbox")));
 type State = {
   step: number; productId: string; characterId: string; style: string; tone: string; language: Language; duration: Duration; format: Format; environment: string; environmentPrompt: string;
   notes: string; variants: Variant[]; scenes: SceneInput[]; voice: Voice | null; engine: Engine; resolution: Resolution; auto: boolean; title: string;
@@ -52,7 +55,10 @@ export function Wizard({ products, characters, voices, caps, plan, credits, bann
   useEffect(() => { document.getElementById("etape")?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }, [s.step]);
 
   const product = products.find((p) => p.id === s.productId), character = characters.find((c) => c.id === s.characterId);
-  const voice = s.voice ?? (character && voices.some((v) => v.id === character.voice.id && v.provider === character.voice.provider) ? character.voice : null);
+  // La voix du personnage si le mode la permet, sinon une voix du même genre.
+  const usable = voicesFor(s.engine, voices), has = (v?: Voice | null) => !!v && usable.some((x) => x.id === v.id && x.provider === v.provider);
+  const same = s.engine === "images" ? usable.find((v) => v.gender === character?.attributes.gender) ?? usable[0] : undefined;
+  const voice: Voice | null = has(s.voice) ? s.voice : has(character?.voice) ? character!.voice : same ? { provider: same.provider, id: same.id, name: same.name } : null;
   const scenes = s.scenes;
   const blocked = scenes.some((x) => checkText(x.line, banned).some((i) => i.level === "block"));
   const cost = useMemo(() => projectCredits(scenes.map((x) => ({ kind: x.kind, line: x.line, target_seconds: x.seconds })), s.resolution, s.engine), [scenes, s.resolution, s.engine]);
@@ -141,7 +147,7 @@ export function Wizard({ products, characters, voices, caps, plan, credits, bann
               <button key={e} type="button" role="radio" aria-checked={s.engine === e} onClick={() => set({ engine: e })} className={cx("rounded-[12px] border p-4 text-left transition", s.engine === e ? "border-violet bg-violet/12" : "border-line hover:border-line-strong")}><span className="block font-medium">{ENGINES[e].label}</span><span className="mt-1 block text-[14px] text-mute">{ENGINES[e].text}</span></button>
             ))}</div>}
             {s.engine === "natif" ? <Notice>Dans ce mode, la voix est produite par le moteur vidéo à partir de la description du personnage. Il n&apos;y a pas de voix à choisir.</Notice>
-              : <VoicePicker voices={voices.filter((v) => (s.engine === "sandbox") === (v.provider === "sandbox"))} value={voice} lang={s.language} gender={character?.attributes.gender} onChange={(v) => set({ voice: v })} />}
+              : <VoicePicker voices={voicesFor(s.engine, voices)} value={voice} lang={s.language} gender={character?.attributes.gender} onChange={(v) => set({ voice: v })} />}
           </>}
 
           {s.step === 5 && <>
