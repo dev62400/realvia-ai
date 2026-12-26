@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
-import { language } from "../src/core/catalog";
+import { frameSize, language } from "../src/core/catalog";
 import { admin, done, getMedia, ok, putMedia } from "../src/core/db";
 import { estimateWords } from "../src/core/media/captions";
 import { ClipError, declaresAi, isImage, normaliseClip, photoClip, photoSeconds } from "../src/core/media/clips";
@@ -225,8 +225,11 @@ async function sceneImport(job: Job, project: Project, scene: Scene) {
       await writeFile(`${dir}/in`, bytes);
       try {
         if (photo) {
-          await writeFile(`${dir}/p.jpg`, (await normalise(bytes, 2600)).bytes);
-          await photoClip(`${dir}/p.jpg`, file, project.brief.format, project.brief.resolution, seconds, scene.position % 2 === 1);
+          const jpeg = (await normalise(bytes, 2600)).bytes, size = await sharp(jpeg).metadata(), f = frameSize(project.brief.format, "720p");
+          await writeFile(`${dir}/p.jpg`, jpeg);
+          // Format proche de la vidéo : on remplit l'écran. Sinon l'image reste entière sur un fond flou.
+          const ratio = size.width / size.height / (f.w / f.h);
+          await photoClip(`${dir}/p.jpg`, file, project.brief.format, project.brief.resolution, seconds, scene.position % 2 === 1, ratio > 0.74 && ratio < 1.35);
         } else await normaliseClip(`${dir}/in`, file, project.brief.format, project.brief.resolution);
       }
       catch (e) { throw e instanceof ProviderError ? e : e instanceof ClipError ? new ProviderError(e.message, false) : new ProviderError("Ce clip n'a pas pu être converti. Essayez un autre format, par exemple MP4.", false, e instanceof Error ? e.message : ""); }

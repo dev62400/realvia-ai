@@ -14,8 +14,13 @@ import type { Voice } from "@/core/schemas";
 import { createFromClips, type ClipRights } from "@/server/actions/projects";
 
 type Clip = Uploaded & { line: string; sound: boolean; photo: boolean };
+type StudioCharacter = { id: string; name: string; image: string; voice: Voice; ai: boolean };
 type StudioProduct = { id: string; name: string; images: string[]; claims: string[]; description: string };
 const isPhoto = (path: string) => /\.(jpg|png|webp)$/.test(path);
+
+/** Le personnage ouvre la vidéo : on reconnaît d'abord un visage, puis on voit le produit. */
+const withCharacter = (c: StudioCharacter, p: StudioProduct | undefined, rest: Clip[]): Clip[] => [
+  { path: c.image, name: c.name, preview: media(c.image)!, photo: true, sound: false, line: p ? `Je vous présente ${p.name.slice(0, 80)}.` : "" }, ...rest].slice(0, 12);
 
 /** Une scène par photo, avec un premier texte tiré de la fiche du produit. Tout reste modifiable. */
 function fromProduct(p: StudioProduct): Clip[] {
@@ -27,10 +32,11 @@ function fromProduct(p: StudioProduct): Clip[] {
   }));
 }
 
-export function ClipStudio({ products, plan, maxMb, voices, banned, script, initial }: { products: StudioProduct[]; plan: Plan; maxMb: number; voices: VoiceOption[]; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; language: string } }) {
+export function ClipStudio({ products, plan, maxMb, voices, characters, banned, script, initial }: { products: StudioProduct[]; plan: Plan; maxMb: number; voices: VoiceOption[]; characters: StudioCharacter[]; banned: string[]; script: { line: string; action: string }[]; initial: { product: string; character: string; language: string } }) {
   const router = useRouter(), go = useAct();
-  const [clips, setClips] = useState<Clip[]>(() => { const p = !script.length && products.find((x) => x.id === initial.product); return p ? fromProduct(p) : []; }), [d, setD] = useState<ClipRights>(NO_RIGHTS);
-  const [voice, setVoice] = useState<Voice | null>(() => { const v = voices[0]; return v ? { provider: v.provider, id: v.id, name: v.name } : null; });
+  const [clips, setClips] = useState<Clip[]>(() => { const p = !script.length && products.find((x) => x.id === initial.product); const c = characters.find((x) => x.id === initial.character), base = p ? fromProduct(p) : [];
+    return c ? withCharacter(c, p || undefined, base.slice(1)) : base; }), [d, setD] = useState<ClipRights>(() => (characters.some((x) => x.id === initial.character && x.ai) ? { ...NO_RIGHTS, origin: "ia" } : NO_RIGHTS));
+  const [voice, setVoice] = useState<Voice | null>(() => { const c = characters.find((x) => x.id === initial.character); if (c && voices.some((x) => x.id === c.voice.id)) return c.voice; const v = voices[0]; return v ? { provider: v.provider, id: v.id, name: v.name } : null; });
   const [o, setO] = useState({ title: "", productId: initial.product, language: initial.language, format: "9:16" as Format, resolution: (plan.maxResolution === "720p" ? "720p" : "1080p") as Resolution });
   const edit = (i: number, p: Partial<Clip>) => setClips((cs) => cs.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const move = (i: number, dir: 1 | -1) => setClips((cs) => { const n = [...cs]; [n[i], n[i + dir]] = [n[i + dir]!, n[i]!]; return n; });
@@ -46,7 +52,7 @@ export function ClipStudio({ products, plan, maxMb, voices, banned, script, init
         {script.length > 0 && <section className="card p-5"><h2 className="text-[17px]">Votre script à filmer</h2><p className="mt-1 text-[14px] text-mute">Un clip par réplique, déposé dans cet ordre : le texte se place tout seul.</p>
           <ol className="mt-4 space-y-3">{script.map((x, i) => <li key={i} className={cx("grid grid-cols-[24px_minmax(0,1fr)]", clips[i] && "opacity-50")}><span className="num text-mute">{i + 1}</span><div><p className="text-[17px]">{x.line || "Sans parole"}</p>{x.action && <p className="text-[14px] text-mute">{x.action}</p>}</div></li>)}</ol></section>}
         {clips.length > 0 && <ol className="space-y-3">{clips.map((c, i) => (
-          <li key={c.path} className="card grid grid-cols-[84px_minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[112px_minmax(0,1fr)]">
+          <li key={`${i}-${c.path}`} className="card grid grid-cols-[84px_minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[112px_minmax(0,1fr)]">
             {c.photo ? <img src={c.preview} alt="" className="w-full rounded-lg bg-raised object-contain" style={{ aspectRatio: o.format.replace(":", "/") }} />
               : <video src={c.preview} controls={false} muted playsInline preload="metadata" onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} className="w-full rounded-lg bg-raised object-cover" style={{ aspectRatio: o.format.replace(":", "/") }} />}
             <div className="min-w-0 space-y-2.5">
@@ -57,6 +63,7 @@ export function ClipStudio({ products, plan, maxMb, voices, banned, script, init
               {!c.photo && <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" className="size-4 accent-violet" checked={c.sound} onChange={(e) => edit(i, { sound: e.target.checked })} /> Garder le son du clip</label>}
             </div>
           </li>))}</ol>}
+        {characters.length > 0 && clips.length < 12 && <div><p className="mb-2 text-[14px] font-medium text-soft">Ajouter un personnage</p><div className="flex flex-wrap gap-2">{characters.map((x) => <button key={x.id} type="button" onClick={() => { setClips((cs) => withCharacter(x, chosen, cs)); if (voices.some((v) => v.id === x.voice.id)) setVoice(x.voice); if (x.ai) setD((r) => ({ ...r, origin: "ia" })); }} className="flex items-center gap-2.5 rounded-[10px] border border-line-strong py-1.5 pr-4 pl-1.5 text-[14.5px] hover:border-mute"><img src={media(x.image)} alt="" className="size-10 rounded-md object-cover object-top" />{x.name}</button>)}</div></div>}
         {unused.length > 0 && clips.length < 12 && <Button onClick={() => setClips((cs) => [...cs, ...unused].slice(0, 12))}>{unused.length > 1 ? `Ajouter les ${unused.length} photos du produit` : "Ajouter la photo du produit"}</Button>}
         {clips.length < 12 && <Drop kind="media" multiple onDone={add}>{clips.length ? "Ajouter des photos ou des clips" : "Déposez vos photos et vos clips ici, ou touchez pour les choisir"}<span className="mt-1 block text-[13px]">Photos JPG, PNG, WebP · clips MP4, MOV, WebM · 60 secondes et {maxMb} Mo par clip · 6 à la fois</span></Drop>}
         {clips.length > 0 && voices.length > 0 && <section className="space-y-4 border-t border-line pt-6"><h2 className="text-[17px]">Voix off</h2>

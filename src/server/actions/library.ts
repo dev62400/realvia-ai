@@ -1,9 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import sharp from "sharp";
 import { z } from "zod";
 import { language, TONES, type Duration } from "@/core/catalog";
-import { admin, browserUrl, done, enqueue, moveCredits, ok, putMedia, type NewJob } from "@/core/db";
+import { admin, browserUrl, done, enqueue, getMedia, moveCredits, ok, putMedia, type NewJob } from "@/core/db";
 import { env } from "@/core/env";
+import { declaresAi } from "@/core/media/clips";
 import { fetchPublic } from "@/core/net";
 import { LAUNCH_ERRORS } from "@/core/pipeline";
 import { ANALYSIS_CREDITS, CHARACTER_CREDITS, SCRIPT_CREDITS } from "@/core/pricing";
@@ -138,6 +140,27 @@ export async function createCharacter(input: { name: string; attributes: Attribu
     done(await admin().from("characters").insert({ id, workspace_id: s.workspace.id, name, attributes, voice, identity_prompt: identityPrompt(attributes), sandbox: !caps.google && !caps.fal }));
     const r = await enqueue(s.workspace.id, `Personnage · ${name}`, [{ type: "character_generate", target_id: id, credits: CHARACTER_CREDITS }]);
     if (r !== "ok") { await admin().from("characters").delete().eq("id", id); throw new UserError(LAUNCH_ERRORS[r]); }
+    refresh();
+    return { id };
+  });
+}
+
+/** Personnage à partir d'une image rapportée par l'utilisateur. Pas de description d'identité : les moteurs IA ne peuvent pas le régénérer. */
+export async function createFreeCharacter(input: { name: string; path: string; voice: Voice; origin: "ia" | "reel"; confirmed: boolean }) {
+  return act(async (s) => {
+    const v = z.object({ name: z.string().trim().min(1, "Donnez un prénom au personnage.").max(60), path: z.string().max(200), origin: z.enum(["ia", "reel"]) }).parse(input);
+    if (input.confirmed !== true) throw new UserError("Confirmez que vous pouvez utiliser cette image.");
+    const voice = await knownVoice(input.voice), plan = planFor(s);
+    const { count } = await admin().from("characters").select("id", { count: "exact", head: true }).eq("workspace_id", s.workspace.id);
+    if ((count ?? 0) >= plan.characters) throw new UserError(`Votre offre ${plan.name} permet ${plan.characters} personnage${plan.characters > 1 ? "s" : ""}. Changez d'offre pour en créer d'autres.`);
+    const from = uploaded(s, v.path), id = crypto.randomUUID(), portrait_path = `${s.workspace.id}/characters/${id}/portrait.jpg`;
+    const original = await getMedia(from);
+    const jpeg = await sharp(original, { limitInputPixels: 80_000_000 }).rotate().resize(2160, 2160, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer().catch(() => { throw new UserError("Cette image est illisible. Utilisez un fichier JPG, PNG ou WebP."); });
+    await putMedia(portrait_path, jpeg, "image/jpeg");
+    // Une image qui se déclare elle-même générée par IA le reste, quoi que dise le formulaire.
+    const origin = declaresAi(original, {}) ? "ia" : v.origin;
+    done(await admin().from("characters").insert({ id, workspace_id: s.workspace.id, name: v.name, attributes: { origin }, voice, identity_prompt: "", portrait_path, status: "ready" }));
+    await admin().storage.from("media").remove([from]);
     refresh();
     return { id };
   });

@@ -57,6 +57,7 @@ export async function createProject(input: { title: string; productId: string; c
     if (brief.resolution === "4k" && engine === "studio" && scenes.some((x) => x.kind === "talking")) throw new UserError("Le mode Voix verrouillée ne produit pas de 4K native sur les scènes parlées. Choisissez 1080p ou le mode Tout-en-un.");
     const product = await own<Product>("products", input.productId, s.workspace.id);
     const character = await own<Character>("characters", input.characterId, s.workspace.id);
+    if (!character.identity_prompt) throw new UserError("Ce personnage vient d'une image importée. Utilisez-le dans « Monter mes clips ».");
     if (product.status !== "ready") throw new UserError("L'analyse du produit n'est pas terminée.");
     if (character.status !== "ready") throw new UserError("Le personnage n'est pas encore prêt.");
     if (character.sandbox && engine !== "sandbox") throw new UserError("Ce personnage est factice. Créez-en un nouveau avec un vrai moteur d'image.");
@@ -267,14 +268,22 @@ function declared(d: ClipRights): boolean {
 }
 const sourceOf = (s: Session, path: string) => {
   const rest = path.startsWith(`${s.workspace.id}/`) ? path.slice(s.workspace.id.length + 1) : "";
-  // Un fichier importé, ou une photo déjà rangée dans un produit de cet espace.
-  if (!/^uploads\/[\w-]+\.(mp4|mov|webm|jpg|png|webp)$/.test(rest) && !/^products\/[0-9a-f-]{36}\/ref-\d+\.jpg$/.test(rest)) throw new UserError("Fichier inconnu.");
+  // Un fichier importé, ou une image déjà rangée dans un produit ou un personnage de cet espace.
+  if (!/^uploads\/[\w-]+\.(mp4|mov|webm|jpg|png|webp)$/.test(rest) && !/^products\/[0-9a-f-]{36}\/ref-\d+\.jpg$/.test(rest) && !/^characters\/[0-9a-f-]{36}\/portrait\.jpg$/.test(rest)) throw new UserError("Fichier inconnu.");
   return path;
 };
 const clipRow = (s: Session, project: string, position: number, c: ClipInput) => ({
   project_id: project, workspace_id: s.workspace.id, position, kind: c.sound && !isImage(c.path) ? "talking" : "broll", line: c.line, action: "", shot: "", target_seconds: 5,
   source_path: sourceOf(s, c.path), source_attested_at: new Date().toISOString(),
 });
+
+/** La présence d'un personnage créé par IA suffit à imposer la mention, même si l'utilisateur déclare des images réelles. */
+async function showsAiCharacter(s: Session, clips: ClipInput[]): Promise<boolean> {
+  const ids = [...new Set(clips.flatMap((c) => /\/characters\/([0-9a-f-]{36})\//.exec(c.path)?.[1] ?? []))];
+  if (!ids.length) return false;
+  const rows = ok(await admin().from("characters").select("attributes").eq("workspace_id", s.workspace.id).in("id", ids)) as Pick<Character, "attributes">[];
+  return rows.length < ids.length || rows.some((c) => c.attributes.origin !== "reel");
+}
 
 const NO_VOICE: Voice = { provider: "sandbox", id: "clips", name: "Sans voix off" };
 async function freeVoice(v: Voice | null): Promise<Voice> {
@@ -286,9 +295,11 @@ async function freeVoice(v: Voice | null): Promise<Voice> {
 
 export async function createFromClips(input: { title: string; productId: string; language: string; format: string; resolution: string; voice: Voice | null; clips: ClipInput[]; declaration: ClipRights }) {
   return act(async (s) => {
-    const ai = declared(input.declaration), plan = planFor(s);
+    const plan = planFor(s), stated = declared(input.declaration);
     const clips = z.array(clipSchema).min(1, "Ajoutez au moins un clip.").max(12, "Douze clips au maximum.").parse(input.clips);
-    if (new Set(clips.map((c) => c.path)).size !== clips.length) throw new UserError("Le même clip est ajouté deux fois.");
+    const videos = clips.filter((c) => !isImage(c.path)).map((c) => c.path);
+    if (new Set(videos).size !== videos.length) throw new UserError("Le même clip est ajouté deux fois.");
+    const ai = (await showsAiCharacter(s, clips)) || stated;
     if (!LANGUAGES.some((l) => l.id === input.language) || !FORMATS.some((f) => f.id === input.format) || !RESOLUTIONS.some((r) => r === input.resolution)) throw new UserError("Réglage inconnu.");
     const voice = await freeVoice(input.voice);
     const brief = briefSchema.parse({ style: "ugc", tone: "naturel", language: input.language, duration: 15, format: input.format, resolution: input.resolution, environment: "clips" });
@@ -316,7 +327,7 @@ export async function createFromClips(input: { title: string; productId: string;
 /** Remplace une scène par un clip importé, ou en ajoute une quand `sceneId` est nul. Fonctionne aussi dans une vidéo IA. */
 export async function putClip(projectId: string, sceneId: string | null, input: ClipInput, declaration: ClipRights) {
   return act(async (s) => {
-    const ai = declared(declaration), c = clipSchema.parse(input);
+    const stated = declared(declaration), c = clipSchema.parse(input), ai = (await showsAiCharacter(s, [c])) || stated;
     const { project, scenes } = await open(s, projectId, { idle: true });
     const scene = sceneId ? scenes.find((x) => x.id === sceneId) : null;
     if (sceneId && !scene) throw new UserError("Scène introuvable.");

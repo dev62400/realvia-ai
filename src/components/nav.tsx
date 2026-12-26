@@ -15,7 +15,7 @@ export function Nav({ workspace, credits, plan, admin, ai, scripts }: { ai: bool
   const path = usePathname(), [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   // Le menu ne montre que ce qui marche : sans moteur IA, « Créer une vidéo » ouvre le montage gratuit.
-  const base = ITEMS.filter(([href]) => (ai || !["/app/clips", "/app/personnages"].includes(href)) && (scripts || href !== "/app/scripts")).map((x) => (!ai && x[0] === "/app/creer" ? (["/app/clips", x[1], x[2]] as typeof x) : x));
+  const base = ITEMS.filter(([href]) => (ai || href !== "/app/clips") && (scripts || href !== "/app/scripts")).map((x) => (!ai && x[0] === "/app/creer" ? (["/app/clips", x[1], x[2]] as typeof x) : x));
   const items = admin ? [...base, ["/admin", "Administration", ShieldCheck] as [string, string, Icon]] : base;
   return (
     <>
